@@ -35,9 +35,9 @@ const set=(sel,v)=>{const e=d.querySelector(sel);e.value=v;e.dispatchEvent(new w
  // cardio, stretch, meal, water, sleep
  click('[data-act=cardiodone][data-id=incline]');ok(A.S().days['2026-10-24'].cardio.incline.done&&A.S().days['2026-10-24'].cardio.incline.min===15,'cardio done with default minutes');
  click('[data-act=stretchdone]');ok(A.S().days['2026-10-24'].checks.stretch,'stretch done');
- click('[data-act=mealstat][data-slot=breakfast][data-v=planned]');ok(A.S().days['2026-10-24'].meals.breakfast==='planned','meal status');
+ A.UI.tab='food';A.render();click('[data-act=mealstat][data-slot=breakfast][data-v=planned]');ok(A.S().days['2026-10-24'].meals.breakfast==='planned','meal status');
  set('[data-chg=mealnote][data-slot=lunch]','chicken salad');ok(A.S().days['2026-10-24'].meals.lunch==='swap','meal note marks swapped');
- click('[data-act=water][data-n="1"]');click('[data-act=water][data-n="1"]');ok(A.S().days['2026-10-24'].water===2,'water counter');
+ click('[data-act=water][data-n="1"]');click('[data-act=water][data-n="1"]');ok(A.S().days['2026-10-24'].water===2,'water counter');A.UI.tab='today';A.render();
  set('[data-chg=sleep][data-f=hours]','7.5');ok(A.S().days['2026-10-24'].sleep.hours===7.5,'sleep hours');
  ok(A.dayStats('2026-10-24').done>=6,'checklist count '+A.dayStats('2026-10-24').done+'/'+A.dayStats('2026-10-24').total);
  // every weekday renders without error
@@ -184,7 +184,7 @@ const set=(sel,v)=>{const e=d.querySelector(sel);e.value=v;e.dispatchEvent(new w
   ok(d.body.textContent.includes('Calories')&&d.body.textContent.includes('Water')&&d.body.textContent.includes('Checklist'),'dashboard labels');
   const D0=S0.days[dd]||(S0.days[dd]={});const mealsBefore=D0.meals;D0.meals={breakfast:'planned',lunch:'skip'};D0.kcal=undefined;
   ok(A.kcalOf('breakfast',dd)>300&&A.kcalOf('lunch',dd)===0,'planned meal counts estimate, skipped counts zero');
-  set('[data-chg=kcal][data-slot=dinner]','700');ok(S0.days[dd].kcal.dinner===700&&A.kcalDay(dd)===A.kcalOf('breakfast',dd)+700,'typed calories counted in total');
+  A.UI.tab='food';A.render();set('[data-chg=kcal][data-slot=dinner]','700');A.UI.tab='today';A.render();ok(S0.days[dd].kcal.dinner===700&&A.kcalDay(dd)===A.kcalOf('breakfast',dd)+700,'typed calories counted in total');
   click('[data-act=rate][data-k=energy][data-v="4"]');ok(S0.days[dd].energy===4,'energy rating saved');
   click('[data-act=rate][data-k=feel][data-v="5"]');ok(S0.days[dd].feel===5,'workout feel saved');
   ok(d.querySelectorAll('.fig svg').length>=2&&d.body.textContent.includes('Watch a video'),'exercise figures render with video link');

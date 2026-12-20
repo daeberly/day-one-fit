@@ -21,7 +21,7 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  // tab bar
  A.UI.tab='today';A.render();
  const tabs=[...d.querySelectorAll('.tabbar button')].map(b=>b.textContent);
- ok(tabs.length===6&&/Coach/.test(tabs.join())&&/Photos/.test(tabs.join()),'six tabs incl Coach and Photos: '+tabs.join('|'));
+ ok(tabs.length===7&&/Food/.test(tabs.join())&&/Coach/.test(tabs.join())&&/Photos/.test(tabs.join()),'seven tabs incl Food, Coach and Photos: '+tabs.join('|'));
  // numbers
  const n=A.numbers();ok(n.plan===38&&Math.abs(n.planRate-38/n.totalWk)<1e-9,'plan rate math '+n.planRate.toFixed(2));
  ok(n.totalDays>150&&n.wkLeft>20,'weeks left '+n.wkLeft.toFixed(1));
@@ -60,7 +60,7 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  const p0=A.protDay(t0);
  A.addFood('lunch',t0,{n:'Chicken',k:185,p:35});A.addFood('lunch',t0,{n:'Rice',k:160,p:3});
  ok(A.kcalOf('lunch',t0)===345&&A.protOf('lunch',t0)===38,'foods sum kcal/protein');
- A.render();ok(/Chicken/.test(d.body.textContent)&&/Add food/.test(d.body.textContent)&&/Analyze photo with AI/.test(d.body.textContent),'meal card shows foods and AI buttons');
+ A.UI.tab='food';A.render();ok(/Chicken/.test(d.body.textContent)&&/Add food/.test(d.body.textContent)&&/Analyze photo with AI/.test(d.body.textContent),'meal card shows foods and AI buttons');
  click('[data-act=foodopen][data-slot=dinner]');ok(!!d.querySelector('#foodov')&&d.querySelectorAll('#fl .wl').length>10,'food overlay lists foods');
  const fq=d.querySelector('#fq');fq.value='pizza';fq.dispatchEvent(new w.Event('input',{bubbles:true}));ok(d.querySelectorAll('#fl .wl').length===1,'search filters');
  click('#fl [data-act=foodadd]');ok(A.kcalOf('dinner',t0)===285,'quick add pizza 285');
@@ -99,7 +99,7 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  // ics
  ok(A.schedICS(2).text.includes('BEGIN:VALARM')&&A.schedICS(2).text.includes('DTSTART:'),'schedule ics');
  // more tab
- A.UI.tab='more';A.render();ok(/Food photo AI/.test(d.body.textContent)&&/v20/.test(d.body.textContent),'more has AI card + version');
+ A.UI.tab='more';A.render();ok(/Food photo AI/.test(d.body.textContent)&&/v21/.test(d.body.textContent),'more has AI card + version');
 
  // stress + alcohol
  A.UI.tab='today';A.UI.date=t0;A.render();
@@ -125,11 +125,11 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
 
  // allowance
  const ti=A.FOODS.findIndex(f=>f[0]==='Orange juice'),tc=A.FOODS.findIndex(f=>f[0]==='Chocolate milk, 2%'),tb=A.FOODS.findIndex(f=>f[0]==='Banana');
- A.UI.tab='today';A.UI.date=t0;A.render();click('[data-act=foodopen][data-slot=snack]');
+ A.UI.tab='food';A.UI.date=t0;A.render();click('[data-act=foodopen][data-slot=snack]');
  for(const i of [ti,tc,tb]){const b=d.querySelector('#fl');b.innerHTML='<button data-act="foodadd" data-i="'+i+'" id="tmpb"></button>';click('#tmpb');}
  const U=A.allowUse(t0);ok(U.u.juice.n===1&&U.u.choc.n===1&&U.u.fruit.n===1,'allowance categories counted');
  ok(U.free===21+14,'free sugar = juice + added in choc milk: '+U.free);
- click('[data-act=foodclose]');A.render();ok(/Fruit, juice, milk, cheese allowance/.test(d.body.textContent)&&/Free sugar today/.test(d.body.textContent),'allowance card on today');
+ click('[data-act=foodclose]');A.render();ok(/Fruit, juice, milk, cheese allowance/.test(d.body.textContent)&&/Free sugar today/.test(d.body.textContent),'allowance card on the Food tab');A.UI.tab='today';
  A.UI.tab='plan';A.render();ok(/the truth/.test(d.body.textContent),'guide in coach');
  ok(errors.length===0,'no errors allowance '+errors.join('|'));
 
@@ -288,7 +288,7 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  ok(!/fish|shrimp|tuna|salmon|seafood/i.test(v_allMeal),'no seafood in meals or quick-add');
  ok(A.FOODS.length>=60&&A.FOODS.some(f=>/Pork tenderloin/.test(f[0]))&&A.FOODS.some(f=>/ready to drink/.test(f[0])),'more protein options in quick-add');
  ok(A.MEALS.lunch.opts.length===A.MEALS.lunch.k.length&&A.MEALS.dinner.opts.length===A.MEALS.dinner.p.length,'meal kcal and protein arrays line up');
- const fd=addD(t0,40);A.UI.date=fd;A.render();click('[data-act=foodopen][data-slot=dinner]');ok(/Nothing added yet/.test(d.querySelector('#fadded').textContent),'add-food shows empty added list');
+ const fd=addD(t0,40);A.UI.date=fd;A.UI.tab='food';A.render();click('[data-act=foodopen][data-slot=dinner]');ok(/Nothing added yet/.test(d.querySelector('#fadded').textContent),'add-food shows empty added list');
  const v_addBtn=d.querySelector('[data-act=foodadd]');v_addBtn.click();
  ok(/Added to this meal \(1\)/.test(d.querySelector('#fadded').textContent)&&v_addBtn.disabled&&/Added/.test(v_addBtn.textContent),'Add gives instant feedback and shows the item');
  v_addBtn.click();ok(S.days[fd].foods.dinner.length===1,'double tap while flashing does not add twice');
@@ -338,6 +338,33 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  click('[data-act=tripclear]');ok(!S.days[v_td].trip,'clear removes the trip');
  A.UI.date=t0;
  ok(errors.length===0,'no errors v20 '+errors.join('|'));
+ // ---- v21: Food tab, label / menu scan ----
+ A.UI.tab='today';A.UI.date=t0;A.render();
+ ok(!d.querySelector('[data-act=mealstat]')&&/Open Food/.test(d.body.textContent)&&!d.querySelector('.bottles'),'Today no longer lists meals or the water card');
+ click('[data-act=tab][data-tab=food]');ok(A.UI.tab==='food'&&d.querySelectorAll('[data-act=mealstat]').length>=8&&!!d.querySelector('.bottles')&&/Calories left/.test(d.body.textContent)&&/Fruit, juice, milk, cheese allowance/.test(d.body.textContent),'Food tab has totals, water, meals and allowances');
+ ok(!!d.querySelector('[data-act=scanlabel]')&&/Scan a label or menu/.test(d.body.textContent),'Food tab has the scan button');
+ const v_fx=addD(t0,60);S.days[v_fx]={};ok(A.slotNow(v_fx)==='lunch','not today: defaults to lunch slot');
+ S.days[v_fx].meals={breakfast:'planned',lunch:'planned',snack:'planned',dinner:'planned'};ok(A.slotNow(v_fx)==='other'||A.slotNow(v_fx)==='treat','all meals logged: goes to treat/other');
+ const v_lp=A.labelPrompt('lunch',t0);ok(/Nutrition Facts/.test(v_lp)&&/does not eat fish or seafood/.test(v_lp)&&/ONLY a JSON/.test(v_lp),'scan prompt covers labels, menus and no seafood');
+ const v_lr=A.labelParse('Here: {"kind":"label","items":[{"name":"Greek yogurt","serving":"1 cup (227g)","kcal":"130","protein_g":22,"sugar_g":6,"added_sugar_g":0}],"best":0,"advice":"Good pick.","confidence":"high"}');
+ ok(v_lr.kind==='label'&&v_lr.items[0].k===130&&v_lr.items[0].p===22&&v_lr.items[0].a===0&&v_lr.best===0,'label parse reads one serving');
+ let v_le=null;try{A.labelParse('{"kind":"menu","items":[]}');}catch(e){v_le=e.message;}ok(/Could not read/.test(v_le||''),'empty scan explains how to retake');
+ ok(A.labelParse('{"kind":"weird","items":[{"name":"x","kcal":100}],"best":9}').kind==='package'&&A.labelParse('{"kind":"weird","items":[{"name":"x","kcal":100}],"best":9}').best===null,'bad kind and best index are cleaned up');
+ w.localStorage.removeItem('dayone.key');let v_nk=null;await A.labelScan(['data:image/jpeg;base64,AAAA'],'lunch',t0).catch(e=>v_nk=e.message);ok(v_nk==='nokey','scan needs the API key');
+ w.localStorage.setItem('dayone.key','sk-ant-test1234');fetchCalls=[];
+ fetchReply={ok:true,status:200,json:()=>Promise.resolve({content:[{type:'text',text:JSON.stringify({kind:'menu',items:[{name:'Grilled chicken bowl',serving:'1 bowl',kcal:620,protein_g:45},{name:'Burger and fries',serving:'1 plate',kcal:1250,protein_g:40}],best:0,advice:'Get the chicken bowl, dressing on the side.',confidence:'medium'})}]})};
+ const v_ms=await A.labelScan(['data:image/jpeg;base64,AAAA'],'lunch',t0);
+ const v_fc=fetchCalls[0],v_body=JSON.parse(v_fc.o.body);
+ ok(v_fc.u==='https://api.anthropic.com/v1/messages'&&v_fc.o.headers['x-api-key']==='sk-ant-test1234'&&v_body.messages[0].content[0].type==='image'&&v_ms.items.length===2&&v_ms.best===0,'menu scan calls the API with the photo and parses items');
+ ok(!JSON.stringify(A.S()).includes('sk-ant'),'API key not in saved state');
+ const v_sd=addD(t0,61);A.UI.date=v_sd;A.UI.tab='food';A.render();click('[data-act=foodopen][data-slot=lunch]');
+ A.UI.lscan={r:v_ms};d.querySelector('#fscan').innerHTML=A.scanResHTML();
+ ok(/Best pick:/.test(d.querySelector('#fscan').textContent)&&/dressing on the side/.test(d.querySelector('#fscan').textContent),'scan results show best pick and advice');
+ click('#foodov [data-act=foodmult][data-m="1.5"]');ok(/930 kcal/.test(d.querySelector('#fscan').textContent),'servings multiplier applies to scan results');
+ click('#fscan [data-act=scanadd][data-i="0"]');const v_ad=S.days[v_sd].foods.lunch[0];ok(v_ad.k===930&&v_ad.p===68&&v_ad.src==='scan'&&/Grilled chicken bowl/.test(v_ad.n),'add from scan logs calories, protein and source');
+ ok(/Added to this meal \(1\)/.test(d.querySelector('#fadded').textContent),'scan add shows in the added list');
+ click('[data-act=foodclose]');A.UI.lscan=null;A.UI.date=t0;A.UI.tab='today';
+ ok(errors.length===0,'no errors v21 '+errors.join('|'));
  ok(errors.length===0,'no errors v19 '+errors.join('|'));
  ok(errors.length===0,'no errors end '+errors.join('|'));
 })().catch(e=>{console.log('FAIL exception',e.stack);process.exitCode=1;}).finally(()=>process.exit(process.exitCode||0));
