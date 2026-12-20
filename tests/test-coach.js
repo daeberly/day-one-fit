@@ -4,7 +4,7 @@ const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'ut
 const errors=[];let fetchCalls=[];let fetchReply=null;
 const dom=new JSDOM(html,{runScripts:'dangerously',url:'http://localhost/',pretendToBeVisual:true,
  beforeParse(w){w.indexedDB=global.indexedDB;w.IDBKeyRange=global.IDBKeyRange;w.confirm=()=>true;w.scrollTo=()=>{};
-  w.fetch=(u,o)=>{fetchCalls.push({u,o});return Promise.resolve(fetchReply);};
+  w.URL.createObjectURL=()=>'blob:test';w.URL.revokeObjectURL=()=>{};w.fetch=(u,o)=>{fetchCalls.push({u,o});return Promise.resolve(fetchReply);};
   w.addEventListener('error',e=>errors.push('ERR '+e.message));}});
 const w=dom.window,d=w.document,A=w.__dayone;
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1;};
@@ -21,7 +21,7 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  // tab bar
  A.UI.tab='today';A.render();
  const tabs=[...d.querySelectorAll('.tabbar button')].map(b=>b.textContent);
- ok(tabs.length===6&&/Coach/.test(tabs.join())&&/Photos/.test(tabs.join()),'six tabs incl Coach and Photos: '+tabs.join('|'));
+ ok(tabs.length===7&&/Food/.test(tabs.join())&&/Coach/.test(tabs.join())&&/Photos/.test(tabs.join()),'seven tabs incl Food, Coach and Photos: '+tabs.join('|'));
  // numbers
  const n=A.numbers();ok(n.plan===38&&Math.abs(n.planRate-38/n.totalWk)<1e-9,'plan rate math '+n.planRate.toFixed(2));
  ok(n.totalDays>150&&n.wkLeft>20,'weeks left '+n.wkLeft.toFixed(1));
@@ -60,7 +60,7 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  const p0=A.protDay(t0);
  A.addFood('lunch',t0,{n:'Chicken',k:185,p:35});A.addFood('lunch',t0,{n:'Rice',k:160,p:3});
  ok(A.kcalOf('lunch',t0)===345&&A.protOf('lunch',t0)===38,'foods sum kcal/protein');
- A.render();ok(/Chicken/.test(d.body.textContent)&&/Add food/.test(d.body.textContent)&&/Analyze photo with AI/.test(d.body.textContent),'meal card shows foods and AI buttons');
+ A.UI.tab='food';A.render();ok(/Chicken/.test(d.body.textContent)&&/Add food/.test(d.body.textContent)&&/Analyze photo with AI/.test(d.body.textContent),'meal card shows foods and AI buttons');
  click('[data-act=foodopen][data-slot=dinner]');ok(!!d.querySelector('#foodov')&&d.querySelectorAll('#fl .wl').length>10,'food overlay lists foods');
  const fq=d.querySelector('#fq');fq.value='pizza';fq.dispatchEvent(new w.Event('input',{bubbles:true}));ok(d.querySelectorAll('#fl .wl').length===1,'search filters');
  click('#fl [data-act=foodadd]');ok(A.kcalOf('dinner',t0)===285,'quick add pizza 285');
@@ -97,9 +97,9 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  // photos tab
  A.UI.tab='photos';A.render();await new Promise(r=>setTimeout(r,300));ok(/Time-lapse/.test(d.body.textContent),'photos tab has time-lapse');
  // ics
- ok(A.schedICS().includes('RRULE:FREQ=DAILY')&&A.schedICS().includes('BEGIN:VALARM'),'schedule ics');
+ ok(A.schedICS(2).text.includes('BEGIN:VALARM')&&A.schedICS(2).text.includes('DTSTART:'),'schedule ics');
  // more tab
- A.UI.tab='more';A.render();ok(/Food photo AI/.test(d.body.textContent)&&/v18/.test(d.body.textContent),'more has AI card + version');
+ A.UI.tab='more';A.render();ok(/Food photo AI/.test(d.body.textContent)&&/v21/.test(d.body.textContent),'more has AI card + version');
 
  // stress + alcohol
  A.UI.tab='today';A.UI.date=t0;A.render();
@@ -125,11 +125,11 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
 
  // allowance
  const ti=A.FOODS.findIndex(f=>f[0]==='Orange juice'),tc=A.FOODS.findIndex(f=>f[0]==='Chocolate milk, 2%'),tb=A.FOODS.findIndex(f=>f[0]==='Banana');
- A.UI.tab='today';A.UI.date=t0;A.render();click('[data-act=foodopen][data-slot=snack]');
+ A.UI.tab='food';A.UI.date=t0;A.render();click('[data-act=foodopen][data-slot=snack]');
  for(const i of [ti,tc,tb]){const b=d.querySelector('#fl');b.innerHTML='<button data-act="foodadd" data-i="'+i+'" id="tmpb"></button>';click('#tmpb');}
  const U=A.allowUse(t0);ok(U.u.juice.n===1&&U.u.choc.n===1&&U.u.fruit.n===1,'allowance categories counted');
  ok(U.free===21+14,'free sugar = juice + added in choc milk: '+U.free);
- click('[data-act=foodclose]');A.render();ok(/Fruit, juice, milk, cheese allowance/.test(d.body.textContent)&&/Free sugar today/.test(d.body.textContent),'allowance card on today');
+ click('[data-act=foodclose]');A.render();ok(/Fruit, juice, milk, cheese allowance/.test(d.body.textContent)&&/Free sugar today/.test(d.body.textContent),'allowance card on the Food tab');A.UI.tab='today';
  A.UI.tab='plan';A.render();ok(/the truth/.test(d.body.textContent),'guide in coach');
  ok(errors.length===0,'no errors allowance '+errors.join('|'));
 
@@ -241,5 +241,130 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  ok(A.catchUp().some(x=>/running long/.test(x.t)),'coach flags long workouts');
  A.UI.date=t0;
  ok(errors.length===0,'no errors timing '+errors.join('|'));
+ // ---- v19: cardio choices, pull-up/dip progression, new lifts, food fixes ----
+ const v_nextDow=(k)=>{let x=t0;for(let i=0;i<7;i++){if(new Date(x+'T12:00:00').getDay()===k&&x>t0)return x;x=addD(x,1);}x=addD(t0,1);while(new Date(x+'T12:00:00').getDay()!==k)x=addD(x,1);return x;};
+ const v_thu=v_nextDow(4),v_sun=v_nextDow(0),v_mon=v_nextDow(1),v_sat=v_nextDow(6);let v_wed=addD(t0,63);while(new Date(v_wed+'T12:00:00').getDay()!==3)v_wed=addD(v_wed,1);
+ A.UI.tab='today';A.UI.date=v_thu;A.render();
+ ok(/Cardio intervals/.test(d.body.textContent)&&d.querySelectorAll('[data-act=cpick][data-b=pool_thu]').length===5,'Thursday shows 5 cardio choices');
+ ok(A.planFor(v_thu).cardio[0]==='pool_thu','default is swim');
+ click('[data-act=cpick][data-v=bike_thu]');
+ ok(A.planFor(v_thu).cardio[0]==='bike_thu'&&/Bike intervals/.test(d.body.textContent)&&/90 sec EASY/.test(d.body.textContent),'pick bike shows bike intervals');
+ ok(S.settings.cpref.pool_thu==='bike_thu','bike remembered as preference');
+ const v_thu2=addD(v_thu,7);ok(A.planFor(v_thu2).cardio[0]==='bike_thu','next Thursday defaults to last pick');
+ click('[data-act=cardiodone][data-id=bike_thu]');ok(S.days[v_thu].cardio.bike_thu.done&&S.days[v_thu].cardio.bike_thu.min>0,'bike session done with minutes');
+ ok(A.workoutDone(v_thu),'bike counts as the Thursday workout');
+ A.cSetPick(v_thu2,'pool_thu','row_thu');ok(A.planFor(v_thu).cardio[0]==='bike_thu','past day with logged bike keeps bike after pref changes');
+ ok(A.planFor(v_thu2).cardio[0]==='row_thu','row picked for a later day');
+ A.cSetPick(v_thu2,'pool_thu','nope');ok(A.planFor(v_thu2).cardio[0]==='row_thu','invalid pick ignored');
+ ['bike_thu','row_thu','run_thu','walk_thu','bike_sun','row_sun','run_sun','walk_sun','speed_in'].forEach(id=>{const c=A.CARDIO[id](1),c9=A.CARDIO[id](9);ok(c.m>0&&c.steps.length>=2&&A.PARTS[id](1).length>=1&&c9.m>=c.m,id+' has steps, step log and progresses');});
+ ok(A.CARDIO.bike_thu(1).m<=45&&A.CARDIO.bike_sun(1).m<=35,'interval options fit the 40 and 30 min slots');
+ A.UI.date=v_sun;A.render();ok(d.querySelectorAll('[data-act=cpick][data-b=pool_sun]').length===5,'Sunday shows 5 choices');
+ A.UI.date=v_mon;A.render();click('[data-act=cpick][data-v=speed_in]');ok(/indoor/.test(d.body.textContent)&&/Bike sprint/.test(d.body.textContent),'Monday indoor speed option');
+ A.cSetPick(addD(v_mon,7),'speed','speed');
+ // Wednesday and Saturday lifts
+ const v_wl=A.WORKOUTS[3].ex.map(e=>e[0]),v_sl=A.WORKOUTS[6].ex.map(e=>e[0]);
+ ok(v_wl[0]==='pullup'&&v_wl.includes('bandpull')&&v_wl.includes('ohtri')&&v_wl.includes('inclcurl')&&v_wl.includes('inclinepress')&&!v_wl.includes('dbbench')&&!v_wl.includes('facepull'),'Wednesday: pull-ups, band pull-ups, arms; bench and face pull moved');
+ ok(v_sl[0]==='negpull'&&v_sl.includes('dbbench')&&v_sl.includes('facepull')&&v_sl.includes('dip')&&v_sl.includes('latraise')&&v_sl.includes('bayescurl'),'Saturday: negatives, bench, dips, laterals, curls, face pull');
+ const v_sets=(l)=>l.reduce((t,e)=>t+e[1],0);ok(v_sets(A.WORKOUTS[3].ex)<=24&&v_sets(A.WORKOUTS[6].ex)<=24,'set counts sized for about 60 min');
+ A.UI.date=v_wed;A.render();ok(/Superset A/.test(d.body.textContent)&&/Strict pull-up/.test(d.body.textContent)&&/Watch a video/.test(d.body.textContent),'Wednesday shows supersets and pull-ups');
+ ok(d.querySelector('[data-ex=bandpull][data-f=w]').getAttribute('placeholder')==='help lb','assisted lifts log help in lb');
+ // assisted progression: less help is progress
+ const v_w1=addD(v_wed,-7);S.days[v_w1]=S.days[v_w1]||{};S.days[v_w1].sets={bandpull:[{w:50,r:10,done:true},{w:50,r:10,done:true},{w:50,r:10,done:true}],dip:[{w:60,r:8,done:true},{w:60,r:8,done:true}],pullup:[{r:2,done:true},{r:1,done:true},{r:1,done:true}],negpull:[{r:5,done:true},{r:5,done:true},{r:5,done:true}]};
+ let v_pr=A.progress('bandpull',v_wed);ok(v_pr.k==='weight'&&/Less help/.test(v_pr.t)&&/40 lb/.test(v_pr.t),'band pull-up top reps -> less help (50 -> 40) '+v_pr.t);
+ v_pr=A.progress('dip',v_wed);ok(v_pr.k==='reps'&&/60 lb help/.test(v_pr.t),'dip mid-range -> add reps at same help');
+ v_pr=A.progress('pullup',v_wed);ok(v_pr.k==='reps'&&/bodyweight/.test(v_pr.t),'strict pull-ups -> add reps');
+ v_pr=A.progress('negpull',v_wed);ok(/8 sec/.test(v_pr.t),'negatives maxed -> slower lowering');
+ const v_w0=addD(v_wed,-14);S.days[v_w0]=S.days[v_w0]||{};S.days[v_w0].sets={dip:[{w:60,r:8,done:true},{w:60,r:8,done:true}]};
+ v_pr=A.progress('dip',v_wed);ok(v_pr.k==='repeat'&&/Stalled/.test(v_pr.t),'dip stall at same help -> repeat');
+ S.days[v_w1].sets.bandpull=[{w:0,r:10,done:true},{w:0,r:10,done:true},{w:0,r:10,done:true}];v_pr=A.progress('bandpull',v_wed);ok(/no help/.test(v_pr.t)&&/add 5 lb/.test(v_pr.t),'no help at top reps -> add weight');
+ S.days[v_w1].sets.pullup=[{r:8,done:true},{r:8,done:true},{r:8,done:true}];v_pr=A.progress('pullup',v_wed);ok(/dip belt/.test(v_pr.t),'8 strict reps -> weighted pull-ups');
+ ok(/strict reps as you can/.test(A.progress('pullup',addD(v_w0,-30)).t),'first pull-up session guidance');
+ A.UI.tab='progress';A.render();ok(/Arms and shoulders/.test(d.body.textContent),'strength groups include arms and shoulders');
+ A.UI.tab='today';
+ // pull-up practice
+ A.UI.date=t0;A.render();const v_g0=(S.days[t0]&&S.days[t0].gtg)||0;click('[data-act=gtg][data-n="1"]');click('[data-act=gtg][data-n="1"]');click('[data-act=gtg][data-n="-1"]');ok(S.days[t0].gtg===v_g0+1&&/Pull-up practice/.test(d.body.textContent),'pull-up practice counter');
+ // food: no seafood, more options, add feedback
+ const v_allMeal=Object.values(A.MEALS).map(m=>m.opts.join(' ')).join(' ')+' '+A.FOODS.map(f=>f[0]).join(' ');
+ ok(!/fish|shrimp|tuna|salmon|seafood/i.test(v_allMeal),'no seafood in meals or quick-add');
+ ok(A.FOODS.length>=60&&A.FOODS.some(f=>/Pork tenderloin/.test(f[0]))&&A.FOODS.some(f=>/ready to drink/.test(f[0])),'more protein options in quick-add');
+ ok(A.MEALS.lunch.opts.length===A.MEALS.lunch.k.length&&A.MEALS.dinner.opts.length===A.MEALS.dinner.p.length,'meal kcal and protein arrays line up');
+ const fd=addD(t0,40);A.UI.date=fd;A.UI.tab='food';A.render();click('[data-act=foodopen][data-slot=dinner]');ok(/Nothing added yet/.test(d.querySelector('#fadded').textContent),'add-food shows empty added list');
+ const v_addBtn=d.querySelector('[data-act=foodadd]');v_addBtn.click();
+ ok(/Added to this meal \(1\)/.test(d.querySelector('#fadded').textContent)&&v_addBtn.disabled&&/Added/.test(v_addBtn.textContent),'Add gives instant feedback and shows the item');
+ v_addBtn.click();ok(S.days[fd].foods.dinner.length===1,'double tap while flashing does not add twice');
+ const v_tz=[...d.querySelectorAll('.toast')];ok(v_tz.length>0&&w.getComputedStyle(v_tz[v_tz.length-1]).zIndex==='100','toast shows above the food screen');
+ click('#fadded [data-act=foodundo]');ok(S.days[fd].foods.dinner.length===0&&/Nothing added yet/.test(d.querySelector('#fadded').textContent),'remove from inside the food screen');
+ click('[data-act=foodclose]');A.UI.date=t0;
+
+ // ---- v20: do-this-now card, bottle schedule, wake 6 / bed 9:30, 4-week calendar ----
+ const v_s=A.S().settings;delete v_s.sched;v_s.waterGoal=7;
+ const v_day=addD(t0,50);
+ ok(A.schedRows(v_day,0).find(r=>r.id==='wake').time==='06:00'&&A.schedRows(v_day,0).find(r=>r.id==='bed').time==='21:30','defaults: wake 06:00, lights out 21:30');
+ const v_bt=A.bottleTimes();ok(v_bt.length===6&&v_bt[0]>'07:00'&&v_bt[0]<'09:00'&&v_bt[5]<'19:30','6 bottle checkpoints spread through the day '+v_bt.join(','));
+ const v_rows=A.schedRows(v_day,0);ok(v_rows.length===17&&v_rows.every((r,i)=>i===0||r.time>=v_rows[i-1].time),'17 steps in time order');
+ ok(v_rows.find(r=>r.id==='wind').time==='20:30'&&v_rows.find(r=>r.id==='kc'),'wind-down and kitchen closed steps');
+ let v_n=A.nowItem(v_day,8*60);ok(v_n.cur&&v_n.cur.id==='wake'&&v_n.overdue.some(r=>r.id==='work'),'08:00 with nothing logged: weigh-in first, workout also overdue');
+ v_n=A.nowItem(v_day,13*60);ok(v_n.cur&&v_n.cur.id==='wb3'&&v_n.overdue.some(r=>r.id==='lu')&&v_n.missed.some(r=>r.id==='work'),'13:00: bottle 3 then lunch are current, morning misses move to the missed list');
+ ok(/Workout:/.test(A.schedDetail('work',v_day).t),'workout detail names the session');
+ const v_bf=A.schedDetail('bf',v_day),v_i=A.mealIdx('breakfast',v_day);ok(v_bf.b.indexOf(A.MEALS.breakfast.opts[v_i])===0&&/kcal/.test(v_bf.b)&&v_bf.slot==='breakfast','breakfast step says exactly what to eat');
+ ok(/bottle 3 of 7/.test(A.schedDetail('wb3',v_day).t)&&/behind/.test(A.schedDetail('wb3',v_day).b),'water step names the bottle and flags behind');
+ S.days[v_day]=S.days[v_day]||{};S.days[v_day].water=3;ok(A.schedRows(v_day,0).find(r=>r.id==='wb3').st==='done','bottle 3 checks off at 3 bottles');
+ v_n=A.nowItem(v_day,21*60+35);ok(v_n.cur&&v_n.cur.id==='bed'&&!v_n.next,'21:35: lights out wins, even with misses');
+ v_s.sched={wake:'05:00',w2:'18:00'};ok(A.bottleTimes()[0]<A.bottleTimes()[1]&&A.bottleTimes()[5]<'18:00','bottles follow edited wake and water-done times');delete v_s.sched;
+ A.UI.tab='today';A.UI.date=t0;A.render();ok(/DO THIS NOW|OVERDUE|ALL CAUGHT UP/.test(d.body.textContent),'do-this-now card on Today');
+ ok(/Get phone alarms/.test(d.body.textContent),'offers phone alarms before first export');
+ delete v_s.icsUntil;const v_ic=A.schedICS(28);
+ ok((v_ic.text.match(/BEGIN:VEVENT/g)||[]).length===28*17&&(v_ic.text.match(/BEGIN:VALARM/g)||[]).length===28*17,'28 days x 17 alarms');
+ ok(v_ic.start===t0&&v_ic.end===addD(t0,27),'covers today + 27 days');
+ ok(v_ic.text.split('\r\n').every(l=>l.length<=75),'calendar lines folded for iPhone');
+ ok(v_ic.text.includes('SUMMARY:Breakfast: eat exactly this')&&v_ic.text.includes('SUMMARY:Lights out'),'calendar has meal and bedtime alarms');
+ click('[data-act=schedics]');ok(v_s.icsUntil===addD(t0,27),'export remembers end date');
+ ok(A.schedICS(28).start===addD(t0,28),'next export starts after the last one, no duplicates');
+ v_s.icsUntil=addD(t0,2);A.render();ok(/Add next 4 weeks/.test(d.body.textContent),'warns 3 days before alarms run out');
+ // workout clock, door to door
+ A.UI.tab='today';A.UI.date=t0;delete (S.days[t0]||{}).trip;A.render();
+ ok(/Workout clock/.test(d.body.textContent)&&!!d.querySelector('[data-act=tripgo]'),'workout clock offers a start button today');
+ click('[data-act=tripgo]');ok(S.days[t0].trip&&S.days[t0].trip.out>0&&!!d.querySelector('[data-act=tripback]'),'start records the leave time');
+ click('[data-act=tripback]');ok(S.days[t0].trip.back>=S.days[t0].trip.out&&A.tripOf(t0).len===0,'back records the return time');
+ const v_td=addD(t0,-2),v_b=new Date(v_td+'T06:30:00').getTime();S.days[v_td]=S.days[v_td]||{};
+ S.days[v_td].trip={out:v_b,back:v_b+80*60000};S.days[v_td].warm={0:v_b+12*60000};S.days[v_td].sets={goblet:[{done:true,ts:v_b+20*60000},{done:true,ts:v_b+62*60000}]};
+ const v_tr=A.tripOf(v_td);ok(v_tr.len===80&&v_tr.gym===50&&v_tr.before===12&&v_tr.after===18&&v_tr.over===20,'door-to-door split: 80 total, 50 training, 12 before, 18 after');
+ A.UI.date=v_td;A.render();ok(/80 min door to door/.test(d.body.textContent)&&/20 over your limit/.test(d.body.textContent)&&/Biggest leak: travel/.test(d.body.textContent),'card flags over 60 and names the leak');
+ set('[data-chg=trip][data-k=back]','07:40');ok(A.tripOf(v_td).len===70,'edit the back time by hand');
+ set('[data-chg=trip][data-k=back]','06:00');ok(!S.days[v_td].trip.back,'back before start is rejected');
+ S.days[v_td].trip.back=v_b+80*60000;const v_t3=addD(t0,-3);S.days[v_t3]={trip:{out:v_b-86400000,back:v_b-86400000+75*60000}};
+ const v_wt=A.weekTiming();ok(v_wt.tripN>=2&&v_wt.tripLong>=2&&v_wt.tripAvg>60,'week tracks door-to-door average');
+ ok(A.catchUp().some(x=>/more than 60 minutes/.test(x.t)),'coach flags trips over 60 min');
+ click('[data-act=tripclear]');ok(!S.days[v_td].trip,'clear removes the trip');
+ A.UI.date=t0;
+ ok(errors.length===0,'no errors v20 '+errors.join('|'));
+ // ---- v21: Food tab, label / menu scan ----
+ A.UI.tab='today';A.UI.date=t0;A.render();
+ ok(!d.querySelector('[data-act=mealstat]')&&/Open Food/.test(d.body.textContent)&&!d.querySelector('.bottles'),'Today no longer lists meals or the water card');
+ click('[data-act=tab][data-tab=food]');ok(A.UI.tab==='food'&&d.querySelectorAll('[data-act=mealstat]').length>=8&&!!d.querySelector('.bottles')&&/Calories left/.test(d.body.textContent)&&/Fruit, juice, milk, cheese allowance/.test(d.body.textContent),'Food tab has totals, water, meals and allowances');
+ ok(!!d.querySelector('[data-act=scanlabel]')&&/Scan a label or menu/.test(d.body.textContent),'Food tab has the scan button');
+ const v_fx=addD(t0,60);S.days[v_fx]={};ok(A.slotNow(v_fx)==='lunch','not today: defaults to lunch slot');
+ S.days[v_fx].meals={breakfast:'planned',lunch:'planned',snack:'planned',dinner:'planned'};ok(A.slotNow(v_fx)==='other'||A.slotNow(v_fx)==='treat','all meals logged: goes to treat/other');
+ const v_lp=A.labelPrompt('lunch',t0);ok(/Nutrition Facts/.test(v_lp)&&/does not eat fish or seafood/.test(v_lp)&&/ONLY a JSON/.test(v_lp),'scan prompt covers labels, menus and no seafood');
+ const v_lr=A.labelParse('Here: {"kind":"label","items":[{"name":"Greek yogurt","serving":"1 cup (227g)","kcal":"130","protein_g":22,"sugar_g":6,"added_sugar_g":0}],"best":0,"advice":"Good pick.","confidence":"high"}');
+ ok(v_lr.kind==='label'&&v_lr.items[0].k===130&&v_lr.items[0].p===22&&v_lr.items[0].a===0&&v_lr.best===0,'label parse reads one serving');
+ let v_le=null;try{A.labelParse('{"kind":"menu","items":[]}');}catch(e){v_le=e.message;}ok(/Could not read/.test(v_le||''),'empty scan explains how to retake');
+ ok(A.labelParse('{"kind":"weird","items":[{"name":"x","kcal":100}],"best":9}').kind==='package'&&A.labelParse('{"kind":"weird","items":[{"name":"x","kcal":100}],"best":9}').best===null,'bad kind and best index are cleaned up');
+ w.localStorage.removeItem('dayone.key');let v_nk=null;await A.labelScan(['data:image/jpeg;base64,AAAA'],'lunch',t0).catch(e=>v_nk=e.message);ok(v_nk==='nokey','scan needs the API key');
+ w.localStorage.setItem('dayone.key','sk-ant-test1234');fetchCalls=[];
+ fetchReply={ok:true,status:200,json:()=>Promise.resolve({content:[{type:'text',text:JSON.stringify({kind:'menu',items:[{name:'Grilled chicken bowl',serving:'1 bowl',kcal:620,protein_g:45},{name:'Burger and fries',serving:'1 plate',kcal:1250,protein_g:40}],best:0,advice:'Get the chicken bowl, dressing on the side.',confidence:'medium'})}]})};
+ const v_ms=await A.labelScan(['data:image/jpeg;base64,AAAA'],'lunch',t0);
+ const v_fc=fetchCalls[0],v_body=JSON.parse(v_fc.o.body);
+ ok(v_fc.u==='https://api.anthropic.com/v1/messages'&&v_fc.o.headers['x-api-key']==='sk-ant-test1234'&&v_body.messages[0].content[0].type==='image'&&v_ms.items.length===2&&v_ms.best===0,'menu scan calls the API with the photo and parses items');
+ ok(!JSON.stringify(A.S()).includes('sk-ant'),'API key not in saved state');
+ const v_sd=addD(t0,61);A.UI.date=v_sd;A.UI.tab='food';A.render();click('[data-act=foodopen][data-slot=lunch]');
+ A.UI.lscan={r:v_ms};d.querySelector('#fscan').innerHTML=A.scanResHTML();
+ ok(/Best pick:/.test(d.querySelector('#fscan').textContent)&&/dressing on the side/.test(d.querySelector('#fscan').textContent),'scan results show best pick and advice');
+ click('#foodov [data-act=foodmult][data-m="1.5"]');ok(/930 kcal/.test(d.querySelector('#fscan').textContent),'servings multiplier applies to scan results');
+ click('#fscan [data-act=scanadd][data-i="0"]');const v_ad=S.days[v_sd].foods.lunch[0];ok(v_ad.k===930&&v_ad.p===68&&v_ad.src==='scan'&&/Grilled chicken bowl/.test(v_ad.n),'add from scan logs calories, protein and source');
+ ok(/Added to this meal \(1\)/.test(d.querySelector('#fadded').textContent),'scan add shows in the added list');
+ click('[data-act=foodclose]');A.UI.lscan=null;A.UI.date=t0;A.UI.tab='today';
+ ok(errors.length===0,'no errors v21 '+errors.join('|'));
+ ok(errors.length===0,'no errors v19 '+errors.join('|'));
  ok(errors.length===0,'no errors end '+errors.join('|'));
 })().catch(e=>{console.log('FAIL exception',e.stack);process.exitCode=1;}).finally(()=>process.exit(process.exitCode||0));

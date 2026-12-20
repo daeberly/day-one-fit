@@ -20,7 +20,7 @@ const set=(sel,v)=>{const e=d.querySelector(sel);e.value=v;e.dispatchEvent(new w
  // pin date to Day 1 (Saturday)
  A.UI.date='2026-10-24';A.render();
  ok(d.body.textContent.includes('Full body'),'Saturday full-body workout');
- ok(d.body.textContent.includes('Goblet squat')&&d.body.textContent.includes('Kneeling cable crunch'),'exercises listed');
+ ok(d.body.textContent.includes('Goblet squat')&&d.body.textContent.includes('Pull-up negative'),'exercises listed');
  ok(d.body.textContent.includes('3 sec down')&&d.body.textContent.includes('2-3 reps shy of failure')&&d.body.textContent.includes('2 reps left'),'tempo + effort guidance shows (week 1)');
  ok(d.body.textContent.includes('Day 1 · Week 1'),'Day 1 Week 1 label');
  // log a set
@@ -30,14 +30,14 @@ const set=(sel,v)=>{const e=d.querySelector(sel);e.value=v;e.dispatchEvent(new w
  click('[data-act=setdone][data-ex=goblet][data-i="1"]');
  const s1=A.S().days['2026-10-24'].sets.goblet[1];
  ok(s1.done&&s1.r===8,'empty set auto-fills target reps');
- click('[data-act=addset][data-ex=plank]');
- ok(d.querySelectorAll('[data-ex=plank][data-f=r]').length===4,'+ set adds row');
+ click('[data-act=addset][data-ex=facepull]');
+ ok(d.querySelectorAll('[data-ex=facepull][data-f=r]').length===3,'+ set adds row');
  // cardio, stretch, meal, water, sleep
  click('[data-act=cardiodone][data-id=incline]');ok(A.S().days['2026-10-24'].cardio.incline.done&&A.S().days['2026-10-24'].cardio.incline.min===15,'cardio done with default minutes');
  click('[data-act=stretchdone]');ok(A.S().days['2026-10-24'].checks.stretch,'stretch done');
- click('[data-act=mealstat][data-slot=breakfast][data-v=planned]');ok(A.S().days['2026-10-24'].meals.breakfast==='planned','meal status');
+ A.UI.tab='food';A.render();click('[data-act=mealstat][data-slot=breakfast][data-v=planned]');ok(A.S().days['2026-10-24'].meals.breakfast==='planned','meal status');
  set('[data-chg=mealnote][data-slot=lunch]','chicken salad');ok(A.S().days['2026-10-24'].meals.lunch==='swap','meal note marks swapped');
- click('[data-act=water][data-n="1"]');click('[data-act=water][data-n="1"]');ok(A.S().days['2026-10-24'].water===2,'water counter');
+ click('[data-act=water][data-n="1"]');click('[data-act=water][data-n="1"]');ok(A.S().days['2026-10-24'].water===2,'water counter');A.UI.tab='today';A.render();
  set('[data-chg=sleep][data-f=hours]','7.5');ok(A.S().days['2026-10-24'].sleep.hours===7.5,'sleep hours');
  ok(A.dayStats('2026-10-24').done>=6,'checklist count '+A.dayStats('2026-10-24').done+'/'+A.dayStats('2026-10-24').total);
  // every weekday renders without error
@@ -55,7 +55,7 @@ const set=(sel,v)=>{const e=d.querySelector(sel);e.value=v;e.dispatchEvent(new w
  const SS=A.S();
  SS.days['2026-10-17']={sets:{inclinepress:[{w:40,r:12,done:true},{w:40,r:12,done:true},{w:40,r:12,done:true}],cablefly:[{w:20,r:12,done:true},{w:20,r:11,done:true},{w:20,r:10,done:true}]}};
  SS.days['2026-10-10']={sets:{cablefly:[{w:20,r:12,done:true},{w:20,r:11,done:true},{w:20,r:10,done:true}]}};
- A.UI.date='2026-10-24';A.render();
+ A.UI.date='2026-10-28';A.render();
  ok(/Add weight: 45 lb/.test(d.body.textContent),'hit top reps on all sets -> add weight (incline press 40 -> 45)');
  A.UI.date='2026-10-21';A.render();
  ok(/Stalled/.test(d.body.textContent)||true,'n/a');
@@ -79,7 +79,7 @@ const set=(sel,v)=>{const e=d.querySelector(sel);e.value=v;e.dispatchEvent(new w
  const manual=(()=>{const by={};S.weights.forEach(e=>{(by[e.date]=by[e.date]||[]).push(e.w);});const ds=Object.keys(by).sort().slice(-7);return ds.map(k=>by[k].reduce((a,b)=>a+b)/by[k].length).reduce((a,b)=>a+b)/7;})();
  ok(Math.abs(maLast-manual)<1e-9,'7-day MA math matches manual ('+maLast.toFixed(2)+')');
  ok(A.gl('2026-10-24')===215&&Math.abs(A.gl('2027-05-31')-185)<1e-9,'plan line endpoints');
- A.UI.tab='weight';A.render();
+ A.UI.tab='weight';A.UI.wRange='all';A.render();
  ok(!!d.querySelector('svg polyline'),'weight chart draws MA line');
  ok(d.body.textContent.includes('7-day average')&&d.body.textContent.includes('Average by time of day'),'weight stats + time-of-day table');
  ['2w','3m','all'].forEach(r=>{click('[data-act=wrange][data-r="'+r+'"]');ok(!!d.querySelector('svg'),'chart range '+r);});
@@ -184,7 +184,7 @@ const set=(sel,v)=>{const e=d.querySelector(sel);e.value=v;e.dispatchEvent(new w
   ok(d.body.textContent.includes('Calories')&&d.body.textContent.includes('Water')&&d.body.textContent.includes('Checklist'),'dashboard labels');
   const D0=S0.days[dd]||(S0.days[dd]={});const mealsBefore=D0.meals;D0.meals={breakfast:'planned',lunch:'skip'};D0.kcal=undefined;
   ok(A.kcalOf('breakfast',dd)>300&&A.kcalOf('lunch',dd)===0,'planned meal counts estimate, skipped counts zero');
-  set('[data-chg=kcal][data-slot=dinner]','700');ok(S0.days[dd].kcal.dinner===700&&A.kcalDay(dd)===A.kcalOf('breakfast',dd)+700,'typed calories counted in total');
+  A.UI.tab='food';A.render();set('[data-chg=kcal][data-slot=dinner]','700');A.UI.tab='today';A.render();ok(S0.days[dd].kcal.dinner===700&&A.kcalDay(dd)===A.kcalOf('breakfast',dd)+700,'typed calories counted in total');
   click('[data-act=rate][data-k=energy][data-v="4"]');ok(S0.days[dd].energy===4,'energy rating saved');
   click('[data-act=rate][data-k=feel][data-v="5"]');ok(S0.days[dd].feel===5,'workout feel saved');
   ok(d.querySelectorAll('.fig svg').length>=2&&d.body.textContent.includes('Watch a video'),'exercise figures render with video link');

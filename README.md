@@ -225,3 +225,29 @@ In **More** you can change your starting weight, goal weight, goal date, water g
 - **Interval finisher, pool intervals and zone 2:** per-round and per-phase checkboxes.
 - **Warm-up checklist** on lifting days, and the **stretch routine** is now one checkbox per stretch.
 - **Workout timing:** every check is quietly time-stamped. The Today tab shows session start, end and length, the number of checks and any gaps of 10+ minutes, and flags workouts over 75 minutes. The Coach tab adds average workout length and a fix when workouts run long or get distracted. Check boxes as you go for accurate numbers.
+
+## v19: cardio choices, pull-ups, arms, food fixes
+
+- **Thursday and Sunday are now "Cardio intervals":** pick Swim, Bike, Row, Run or Incline walk. Each option has its own steps, step log, timer preset and heart rate target, gets harder week by week, and counts the same in the Coach. The app remembers your last pick.
+- **Monday speed day has an indoor version** for rain or cold: bike sprints instead of field sprints, agility and jumps on a gym floor.
+- **Pull-ups (goal 10-15 strict):** Wednesday starts with strict pull-ups (singles and doubles count), then band-assisted pull-ups. Saturday has 5-second negatives and the lat pulldown. Log the band or machine assistance in the lb box: less help is progress. The app tells you when to use a lighter band, and when to add weight once you reach 8 strict reps.
+- **Optional pull-up practice** card on Today: 2-4 easy sets spread through the day, with a counter.
+- **Wednesday, chest, back and arms:** strict pull-ups, then supersets: incline press with band pull-ups, cable fly with chest-supported row, overhead triceps extension with incline curl, ab wheel with cable lateral raise, then the finisher.
+- **Saturday, full body, pull-ups and arms:** negatives, flat dumbbell bench with pulldown, goblet squat with lateral raise, assisted dips (or decline press) with cable curls facing away, face pulls, then a 15-min incline walk.
+- Supersets keep Wednesday and Saturday at about 60 minutes from warm-up through stretching. Every new lift has figures, a video link and deep-stretch cues.
+- **Food:** no fish or seafood in meal plans or quick-add (pork tenderloin and chicken instead). More protein options: pork, ground turkey, rotisserie chicken, turkey burger, chicken sausage, jerky, egg whites, ready-to-drink shakes, chili. The AI food coach is told not to suggest seafood.
+- **Add food fix:** tapping Add now flashes "✓ Added", shows the item at the top of the screen with a running total, and you can remove a mistake right there. The confirmation message no longer hides behind the food screen.
+
+## v20: do-this-now coach, phone alarms, workout clock
+
+- **Do this now** card at the top of Today: the one thing to do right now, in plain steps. At meal times it says exactly what to eat that day, with calories and protein, and has "I ate it as planned" and "I ate something else" buttons. At water times it names the bottle ("Drink bottle 3 of 7 now") with a +1 button. It also covers the weigh-in, workout, kitchen closed, stretching, wind-down and lights out, and shows what is next. Steps older than 3 hours drop to a short "missed earlier" line so the card stays on what you can still do. At bedtime it only says lights out.
+- **New default day:** up at 6:00, workout 6:30, breakfast 7:45, lunch 12:00, snack 3:00, dinner 6:00, kitchen closed 7:00, water done 7:30, stretch 8:00, wind down 8:30, lights out 9:30. Change any time in Coach, Today's schedule.
+- **Water by the bottle:** one checkpoint per 16 oz bottle, spread evenly from waking to the water-done time. Each checks off as you tap + Water.
+- **Phone alarms:** tap **Get phone alarms** (Today or Coach) for a calendar file with 4 weeks of alarms, one per step, with that day's exact meal and workout. On iPhone, open it and tap **Add All**. Three days before they run out, the app reminds you to add the next 4 weeks, which start where the last ones ended so nothing doubles up. A web app cannot ring on its own while closed, so calendar alarms are the reliable way.
+- **Workout clock (door to door):** tap **I'm leaving to work out now** when you start walking to the gym and **I'm back, workout done** when you return. The card shows total minutes against your 60-minute limit, splits it into training versus getting there and back (from your check-off times), names the biggest time leak, and lets you fix either time by hand. The Coach shows your weekly door-to-door average and flags weeks with 2 or more trips over 60 minutes.
+
+## v21: Food tab and label or menu scans
+
+- **Food tab** (second in the tab bar): calories left and protein to go at the top, the water bottles with a pace check ("Behind: you should be at 4 by now"), every meal, and the fruit, juice, milk and cheese allowances. Today keeps a one-line food and water summary with an **Open Food** button, and the Do this now card still logs meals and water from there.
+- **Scan a label or menu:** tap the button on the Food tab (it goes into the meal that is due now), or use the scan card inside any meal's **+ Add food**. Take a photo of a Nutrition Facts label, a menu board, a package, or a plate. The AI reads one serving from a label exactly as printed, or lists up to 8 menu items with estimates, marks the best pick for what you have left today (never seafood), and adds a one-line tip. Pick 0.5 to 3 servings and tap Add. Needs your API key; **Copy prompt** works with the Claude app instead. Photos are not saved. Label numbers are what the package says; menu and plate numbers are estimates, so round up.
+- The tab bar now has 7 tabs: Today, Food, Coach, Weight, Photos, Progress, More.
