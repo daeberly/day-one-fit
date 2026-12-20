@@ -44,7 +44,7 @@ State is one object `S` saved to `localStorage` key `dayone.v1`:
 
 `{ settings, weights, days, tests, reads }`
 
-- `S.settings`: `startDate, startWeight, goalWeight, goalDate, waterGoal, autoRest, kcalGoal, hrAge, hrMax, heightIn, protGoal, maint, lastCheckin, snooze, timerVoice, sched{id:'HH:MM'}, aiModel, cpref{base:id}` (last cardio choice per slot).
+- `S.settings`: `startDate, startWeight, goalWeight, goalDate, waterGoal, autoRest, kcalGoal, hrAge, hrMax, heightIn, protGoal, maint, lastCheckin, snooze, timerVoice, sched{id:'HH:MM'}, aiModel, cpref{base:id}` (last cardio choice per slot), `icsUntil` (last day covered by the exported phone alarms).
 - `S.weights`: `[{id,date,w,time,tod,...}]`. The 7-day moving average (`wSeries().ma`) drives all pace math, not single readings.
 - `S.days[YYYY-MM-DD]`:
   - `sets{exId:[{w,r,done,ts}]}`, `cardio{id:{done,dts,min,rpe,hravg,hrpk,hrrec,note,p{partId:[{d,t,ts}]}}}`
@@ -53,7 +53,7 @@ State is one object `S` saved to `localStorage` key `dayone.v1`:
   - `stress` (1-5), `alc` (drinks, 150 kcal each, counted in `kcalDay`)
   - `extra[{id,a,min,dist,rpe,hr,hx,hrr,z[5],w,wx,sp,spx,cad,cadx,kc,n,src}]` (anything off-plan)
   - `swap` (workout index moved onto this day), `madeUp` (date, or `'skipped'`)
-  - `cpick{base:id}` (cardio option chosen for this day, see `CALT`), `gtg` (pull-up practice sets)
+  - `cpick{base:id}` (cardio option chosen for this day, see `CALT`), `gtg` (pull-up practice sets), `trip{out,back}` (door-to-door workout clock, ms timestamps)
 - `S.tests[{id,date,v{metric:value}}]`: monthly baseline tests (times in seconds). Metric list is `TESTS`.
 - `S.reads[date]`: stored monthly AI photo reads.
 - IndexedDB `dayone-photos`: store `p` (meal photos: `{id,date,slot,ts,full,thumb}`) and store `b` (body photos: `{id,date,pose,ts,full,thumb}`).
@@ -70,7 +70,8 @@ State is one object `S` saved to `localStorage` key `dayone.v1`:
   - Body: `bodyCard, navyBF, bmiBF, bcCalc` (BMI, tape body fat, waist-to-height).
   - Food: `kcalOf/kcalDay/protOf, addFood, foodOpen, allowCard, aiAnalyze/aiParse/aiApply, aiCard`.
   - Activity: `extraCard/extraAdd, scanScreen/scanParse/scanFill, actKcal`.
-  - Step logs and timing: `partsHTML/partToggle, warmCard, stretchCard, timeSessions/timingCard/weekTiming`.
+  - Step logs and timing: `partsHTML/partToggle, warmCard, stretchCard, timeSessions/timingCard/weekTiming`, door-to-door `tripOf/tripCard` (`TRIP_MAX` 60).
+  - Daily schedule: `DEFSCHED` (editable times in `S.settings.sched`), `schedList/schedRows` (adds per-bottle water rows `wb1..`, from `bottleTimes`), `schedDetail` (exact instructions per step), `nowItem/nowCard` (Do this now card; steps older than 3 h become 'missed'; at bedtime only lights out), `schedICS(days)` (dated events with alarms, starts after `icsUntil`), `icsNote`.
   - Photos: `tlHTML/tlOpen/tlSave` (time-lapse), `bodyRead/readHTML` (monthly AI photo read), compare tools.
   - Older: interval timer, heart-rate tools, reminders and monthly check-in, test baseline, progressive-overload engine (`progress`, `sessionsOf(id,d)`), strength index.
 - `window.__dayone = {...}` exposes functions and state for the tests. Add new functions you want tested to it.
@@ -92,7 +93,7 @@ cd tests && npm install && npm test
 ```
 
 - `test-core.js` (116 checks): setup, workouts, overload engine, heart rate, reminders, tests, settings.
-- `test-coach.js` (163 checks): Coach, schedule, catch-up, food, AI (mocked fetch), body composition, allowances, extra activity, scans, trends, step logs, timing.
+- `test-coach.js` (195 checks): Coach, schedule, catch-up, food, AI (mocked fetch), body composition, allowances, extra activity, scans, trends, step logs, timing.
 - All must pass before any commit. Add checks for every new feature in `test-coach.js`.
 - Also syntax-check the inline script (`new Function(script)`) and, for UI changes, take a 390 px wide Playwright screenshot.
 
@@ -111,7 +112,7 @@ cd tests && npm install && npm test
 - He wants honest limits and honest math, not hype. Give real numbers and say when something is an estimate.
 - Memory rule from his account: always get his explicit approval before sending or deleting emails or sending calendar invites.
 
-## Status: v19 (Nov 20, 2026)
+## Status: v20 (Dec 20, 2026)
 
 Delivered so far:
 
@@ -121,11 +122,15 @@ Delivered so far:
 - v11: fruit, juice, milk, cheese allowances and free-sugar tracking.
 - v12-v17: extra activity logging (searchable list), screen scan via AI, machine kcal, heart rate avg/max/recovery, avg/max watts/speed/cadence, zone minutes, training baseline and trends.
 - v18: step-by-step checklists (speed/agility/plyo, finisher, pool, zone 2), warm-up and stretch checklists, silent timestamps and workout timing with long-workout flags.
+- v20: Do this now card, wake 6:00 / lights out 9:30 default day, bottle-by-bottle water, kitchen-closed and wind-down steps, 4-week phone alarms with each day's exact meals, door-to-door workout clock.
 - v19: cardio choices on Thu/Sun (swim, bike, row, run, incline walk) and an indoor speed day; pull-up program (strict, band-assisted, negatives, optional practice); assisted dips; arm and lateral-raise work with supersets to keep Wed/Sat near 60 min; no seafood; more protein foods; Add food feedback fix.
 
-D's preferences: no fish or seafood. Sessions 60 min max including warm-up and stretch. Has a full gym at work (fan bike, rower, treadmill, cables, dumbbells, pull-up bar, bands). Goal: 10-15 strict pull-ups, eventually weighted.
+D's preferences: no fish or seafood. Sessions 60 min max including warm-up and stretch. Has a full gym at work (fan bike, rower, treadmill, cables, dumbbells, pull-up bar, bands). Goal: 10-15 strict pull-ups, eventually weighted. Wakes about 6:00, wants to be in bed by 9:30. Wants to be told exactly what to do and when ("treat me like a 4-year-old"). Note: v19 and v20 were built in this environment and reach the live app only after the PR to main is merged.
 
 ## Likely next work (ask D which to do)
+
+- **Food tab:** move food and water off the bottom of Today into their own tab (D floated this on a voice call; not yet confirmed in writing).
+- **Label/menu photo scan:** photograph a nutrition label, menu or box and fill calories and protein (extends the existing AI meal-photo feature).
 
 - **Weekly check-in:** a review of the last 7 days that recommends specific adjustments (calories, cardio, sleep, lift focus).
 - Real-world bug fixes from his daily use on the iPhone (the most valuable input right now).

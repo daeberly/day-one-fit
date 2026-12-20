@@ -4,7 +4,7 @@ const html=fs.readFileSync(require('path').join(__dirname,'..','index.html'),'ut
 const errors=[];let fetchCalls=[];let fetchReply=null;
 const dom=new JSDOM(html,{runScripts:'dangerously',url:'http://localhost/',pretendToBeVisual:true,
  beforeParse(w){w.indexedDB=global.indexedDB;w.IDBKeyRange=global.IDBKeyRange;w.confirm=()=>true;w.scrollTo=()=>{};
-  w.fetch=(u,o)=>{fetchCalls.push({u,o});return Promise.resolve(fetchReply);};
+  w.URL.createObjectURL=()=>'blob:test';w.URL.revokeObjectURL=()=>{};w.fetch=(u,o)=>{fetchCalls.push({u,o});return Promise.resolve(fetchReply);};
   w.addEventListener('error',e=>errors.push('ERR '+e.message));}});
 const w=dom.window,d=w.document,A=w.__dayone;
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1;};
@@ -97,9 +97,9 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  // photos tab
  A.UI.tab='photos';A.render();await new Promise(r=>setTimeout(r,300));ok(/Time-lapse/.test(d.body.textContent),'photos tab has time-lapse');
  // ics
- ok(A.schedICS().includes('RRULE:FREQ=DAILY')&&A.schedICS().includes('BEGIN:VALARM'),'schedule ics');
+ ok(A.schedICS(2).text.includes('BEGIN:VALARM')&&A.schedICS(2).text.includes('DTSTART:'),'schedule ics');
  // more tab
- A.UI.tab='more';A.render();ok(/Food photo AI/.test(d.body.textContent)&&/v19/.test(d.body.textContent),'more has AI card + version');
+ A.UI.tab='more';A.render();ok(/Food photo AI/.test(d.body.textContent)&&/v20/.test(d.body.textContent),'more has AI card + version');
 
  // stress + alcohol
  A.UI.tab='today';A.UI.date=t0;A.render();
@@ -243,7 +243,7 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  ok(errors.length===0,'no errors timing '+errors.join('|'));
  // ---- v19: cardio choices, pull-up/dip progression, new lifts, food fixes ----
  const v_nextDow=(k)=>{let x=t0;for(let i=0;i<7;i++){if(new Date(x+'T12:00:00').getDay()===k&&x>t0)return x;x=addD(x,1);}x=addD(t0,1);while(new Date(x+'T12:00:00').getDay()!==k)x=addD(x,1);return x;};
- const v_thu=v_nextDow(4),v_sun=v_nextDow(0),v_mon=v_nextDow(1),v_wed=v_nextDow(3),v_sat=v_nextDow(6);
+ const v_thu=v_nextDow(4),v_sun=v_nextDow(0),v_mon=v_nextDow(1),v_sat=v_nextDow(6);let v_wed=addD(t0,63);while(new Date(v_wed+'T12:00:00').getDay()!==3)v_wed=addD(v_wed,1);
  A.UI.tab='today';A.UI.date=v_thu;A.render();
  ok(/Cardio intervals/.test(d.body.textContent)&&d.querySelectorAll('[data-act=cpick][data-b=pool_thu]').length===5,'Thursday shows 5 cardio choices');
  ok(A.planFor(v_thu).cardio[0]==='pool_thu','default is swim');
@@ -295,6 +295,49 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  const v_tz=[...d.querySelectorAll('.toast')];ok(v_tz.length>0&&w.getComputedStyle(v_tz[v_tz.length-1]).zIndex==='100','toast shows above the food screen');
  click('#fadded [data-act=foodundo]');ok(S.days[fd].foods.dinner.length===0&&/Nothing added yet/.test(d.querySelector('#fadded').textContent),'remove from inside the food screen');
  click('[data-act=foodclose]');A.UI.date=t0;
+
+ // ---- v20: do-this-now card, bottle schedule, wake 6 / bed 9:30, 4-week calendar ----
+ const v_s=A.S().settings;delete v_s.sched;v_s.waterGoal=7;
+ const v_day=addD(t0,50);
+ ok(A.schedRows(v_day,0).find(r=>r.id==='wake').time==='06:00'&&A.schedRows(v_day,0).find(r=>r.id==='bed').time==='21:30','defaults: wake 06:00, lights out 21:30');
+ const v_bt=A.bottleTimes();ok(v_bt.length===6&&v_bt[0]>'07:00'&&v_bt[0]<'09:00'&&v_bt[5]<'19:30','6 bottle checkpoints spread through the day '+v_bt.join(','));
+ const v_rows=A.schedRows(v_day,0);ok(v_rows.length===17&&v_rows.every((r,i)=>i===0||r.time>=v_rows[i-1].time),'17 steps in time order');
+ ok(v_rows.find(r=>r.id==='wind').time==='20:30'&&v_rows.find(r=>r.id==='kc'),'wind-down and kitchen closed steps');
+ let v_n=A.nowItem(v_day,8*60);ok(v_n.cur&&v_n.cur.id==='wake'&&v_n.overdue.some(r=>r.id==='work'),'08:00 with nothing logged: weigh-in first, workout also overdue');
+ v_n=A.nowItem(v_day,13*60);ok(v_n.cur&&v_n.cur.id==='wb3'&&v_n.overdue.some(r=>r.id==='lu')&&v_n.missed.some(r=>r.id==='work'),'13:00: bottle 3 then lunch are current, morning misses move to the missed list');
+ ok(/Workout:/.test(A.schedDetail('work',v_day).t),'workout detail names the session');
+ const v_bf=A.schedDetail('bf',v_day),v_i=A.mealIdx('breakfast',v_day);ok(v_bf.b.indexOf(A.MEALS.breakfast.opts[v_i])===0&&/kcal/.test(v_bf.b)&&v_bf.slot==='breakfast','breakfast step says exactly what to eat');
+ ok(/bottle 3 of 7/.test(A.schedDetail('wb3',v_day).t)&&/behind/.test(A.schedDetail('wb3',v_day).b),'water step names the bottle and flags behind');
+ S.days[v_day]=S.days[v_day]||{};S.days[v_day].water=3;ok(A.schedRows(v_day,0).find(r=>r.id==='wb3').st==='done','bottle 3 checks off at 3 bottles');
+ v_n=A.nowItem(v_day,21*60+35);ok(v_n.cur&&v_n.cur.id==='bed'&&!v_n.next,'21:35: lights out wins, even with misses');
+ v_s.sched={wake:'05:00',w2:'18:00'};ok(A.bottleTimes()[0]<A.bottleTimes()[1]&&A.bottleTimes()[5]<'18:00','bottles follow edited wake and water-done times');delete v_s.sched;
+ A.UI.tab='today';A.UI.date=t0;A.render();ok(/DO THIS NOW|OVERDUE|ALL CAUGHT UP/.test(d.body.textContent),'do-this-now card on Today');
+ ok(/Get phone alarms/.test(d.body.textContent),'offers phone alarms before first export');
+ delete v_s.icsUntil;const v_ic=A.schedICS(28);
+ ok((v_ic.text.match(/BEGIN:VEVENT/g)||[]).length===28*17&&(v_ic.text.match(/BEGIN:VALARM/g)||[]).length===28*17,'28 days x 17 alarms');
+ ok(v_ic.start===t0&&v_ic.end===addD(t0,27),'covers today + 27 days');
+ ok(v_ic.text.split('\r\n').every(l=>l.length<=75),'calendar lines folded for iPhone');
+ ok(v_ic.text.includes('SUMMARY:Breakfast: eat exactly this')&&v_ic.text.includes('SUMMARY:Lights out'),'calendar has meal and bedtime alarms');
+ click('[data-act=schedics]');ok(v_s.icsUntil===addD(t0,27),'export remembers end date');
+ ok(A.schedICS(28).start===addD(t0,28),'next export starts after the last one, no duplicates');
+ v_s.icsUntil=addD(t0,2);A.render();ok(/Add next 4 weeks/.test(d.body.textContent),'warns 3 days before alarms run out');
+ // workout clock, door to door
+ A.UI.tab='today';A.UI.date=t0;delete (S.days[t0]||{}).trip;A.render();
+ ok(/Workout clock/.test(d.body.textContent)&&!!d.querySelector('[data-act=tripgo]'),'workout clock offers a start button today');
+ click('[data-act=tripgo]');ok(S.days[t0].trip&&S.days[t0].trip.out>0&&!!d.querySelector('[data-act=tripback]'),'start records the leave time');
+ click('[data-act=tripback]');ok(S.days[t0].trip.back>=S.days[t0].trip.out&&A.tripOf(t0).len===0,'back records the return time');
+ const v_td=addD(t0,-2),v_b=new Date(v_td+'T06:30:00').getTime();S.days[v_td]=S.days[v_td]||{};
+ S.days[v_td].trip={out:v_b,back:v_b+80*60000};S.days[v_td].warm={0:v_b+12*60000};S.days[v_td].sets={goblet:[{done:true,ts:v_b+20*60000},{done:true,ts:v_b+62*60000}]};
+ const v_tr=A.tripOf(v_td);ok(v_tr.len===80&&v_tr.gym===50&&v_tr.before===12&&v_tr.after===18&&v_tr.over===20,'door-to-door split: 80 total, 50 training, 12 before, 18 after');
+ A.UI.date=v_td;A.render();ok(/80 min door to door/.test(d.body.textContent)&&/20 over your limit/.test(d.body.textContent)&&/Biggest leak: travel/.test(d.body.textContent),'card flags over 60 and names the leak');
+ set('[data-chg=trip][data-k=back]','07:40');ok(A.tripOf(v_td).len===70,'edit the back time by hand');
+ set('[data-chg=trip][data-k=back]','06:00');ok(!S.days[v_td].trip.back,'back before start is rejected');
+ S.days[v_td].trip.back=v_b+80*60000;const v_t3=addD(t0,-3);S.days[v_t3]={trip:{out:v_b-86400000,back:v_b-86400000+75*60000}};
+ const v_wt=A.weekTiming();ok(v_wt.tripN>=2&&v_wt.tripLong>=2&&v_wt.tripAvg>60,'week tracks door-to-door average');
+ ok(A.catchUp().some(x=>/more than 60 minutes/.test(x.t)),'coach flags trips over 60 min');
+ click('[data-act=tripclear]');ok(!S.days[v_td].trip,'clear removes the trip');
+ A.UI.date=t0;
+ ok(errors.length===0,'no errors v20 '+errors.join('|'));
  ok(errors.length===0,'no errors v19 '+errors.join('|'));
  ok(errors.length===0,'no errors end '+errors.join('|'));
 })().catch(e=>{console.log('FAIL exception',e.stack);process.exitCode=1;}).finally(()=>process.exit(process.exitCode||0));

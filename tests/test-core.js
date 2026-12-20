@@ -79,7 +79,7 @@ const set=(sel,v)=>{const e=d.querySelector(sel);e.value=v;e.dispatchEvent(new w
  const manual=(()=>{const by={};S.weights.forEach(e=>{(by[e.date]=by[e.date]||[]).push(e.w);});const ds=Object.keys(by).sort().slice(-7);return ds.map(k=>by[k].reduce((a,b)=>a+b)/by[k].length).reduce((a,b)=>a+b)/7;})();
  ok(Math.abs(maLast-manual)<1e-9,'7-day MA math matches manual ('+maLast.toFixed(2)+')');
  ok(A.gl('2026-10-24')===215&&Math.abs(A.gl('2027-05-31')-185)<1e-9,'plan line endpoints');
- A.UI.tab='weight';A.render();
+ A.UI.tab='weight';A.UI.wRange='all';A.render();
  ok(!!d.querySelector('svg polyline'),'weight chart draws MA line');
  ok(d.body.textContent.includes('7-day average')&&d.body.textContent.includes('Average by time of day'),'weight stats + time-of-day table');
  ['2w','3m','all'].forEach(r=>{click('[data-act=wrange][data-r="'+r+'"]');ok(!!d.querySelector('svg'),'chart range '+r);});

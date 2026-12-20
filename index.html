@@ -449,10 +449,10 @@ function viewToday(){
  var h='<div class="nav"><button class="iconbtn" data-act="daynav" data-n="-1" aria-label="Previous day">‹</button><div class="t"><h1>'+(isT?'Today':fmtD(d))+'</h1><div class="small muted">'+fmtLong(d)+' · '+(n>=1?'Day '+n+' · Week '+wk:'Before Day One')+'</div></div><button class="iconbtn" data-act="daynav" data-n="1" aria-label="Next day">›</button></div>';
  if(!isT)h+='<button class="btn ghost sm" style="margin-top:8px" data-act="daytoday">Back to today</button>';
  h+='<div class="card" id="bar">'+barHTML(d)+'</div>';
- if(isT)h+=reminderCard()+coachBadge();
+ if(isT)h+=nowCard()+reminderCard()+coachBadge();
  h+='<div class="row" style="margin:10px 0 0"><button class="btn ghost sm" data-act="timer">Interval timer</button><button class="btn ghost sm" data-act="hropen">Heart rate</button><button class="btn ghost sm" data-act="trest" data-s="90">Rest 90 sec</button><button class="btn ghost sm" data-act="trest" data-s="60">Rest 60</button></div>';
  h+=wForm(false);
- h+='<h2>'+esc(plan.name)+'</h2><p class="small muted">'+esc(phaseText(wk))+'</p>';
+ h+='<h2>'+esc(plan.name)+'</h2><p class="small muted">'+esc(phaseText(wk))+'</p>'+tripCard(d);
  var cb='';plan.cardio.forEach(function(c){cb+=cardioBlock(c,d,wk);});
  var lb=plan.ex.length?warmCard(d)+'<div class="card">'+plan.ex.map(function(e){return exBlock(e,d,plan.ex);}).join('')+'</div>':'';
  h+=plan.cardioFirst?cb+lb:lb+cb;
@@ -592,7 +592,7 @@ function viewMore(){
  '<button class="btn" data-act="export">Export data (no photos)</button><button class="btn ghost" data-act="exportall">Export everything with photos</button>'+
  '<button class="btn ghost" data-act="import">Import a backup</button><input type="file" accept="application/json,.json" hidden id="imp" data-chg="import"></div>'+
  '<div class="card"><h3>Put it on your home screen</h3><p class="small">iPhone: open this page in Safari, tap Share, then Add to Home Screen. Android: Chrome menu, then Install app or Add to Home Screen.</p></div>'+
- aiCard()+'<div class="card"><button class="btn danger" data-act="reset">Erase all data</button></div><p class="small muted" style="text-align:center">Day One Fit v19</p>';
+ aiCard()+'<div class="card"><button class="btn danger" data-act="reset">Erase all data</button></div><p class="small muted" style="text-align:center">Day One Fit v20</p>';
 }
 function render(){
  var app=$('#app');
@@ -1562,16 +1562,16 @@ function numbersCard(){
  return t;
 }
 function mealMinutes(){return 0;}
-var DEFSCHED=[['wake','05:30','Weigh in, water, 5 min mobility'],['work','06:00','Workout (lifts + cardio)'],['bf','07:30','Breakfast, 30 g protein'],['lu','12:00','Lunch, build the plate'],['w1','14:00','Water: half your goal done'],['sn','15:30','Snack, protein first'],['di','18:30','Dinner, no seconds'],['w2','20:00','Water goal done'],['st','20:30','Stretch routine'],['bed','22:00','Lights out']];
-function schedTime(id){var s=(S.settings.sched||{})[id];if(s)return s;for(var i=0;i<DEFSCHED.length;i++)if(DEFSCHED[i][0]===id)return DEFSCHED[i][1];return '00:00';}
+var DEFSCHED=[['wake','06:00','Weigh in, drink water, 5 min mobility'],['work','06:30','Workout (lifts + cardio)'],['bf','07:45','Breakfast, 30 g protein'],['lu','12:00','Lunch, build the plate'],['sn','15:00','Snack, protein first'],['di','18:00','Dinner, no seconds'],['kc','19:00','Kitchen closed'],['w2','19:30','Water goal done'],['st','20:00','Stretch routine'],['wind','20:30','Wind down for bed'],['bed','21:30','Lights out']];
 function tMin(s){var p=String(s).split(':');return (+p[0])*60+(+p[1]||0);}
 function schedDone(id,d){
  var D=getDay(d),wg=S.settings.waterGoal||7;
  switch(id){
  case 'wake':return hasWeigh(d);case 'work':return workoutDone(d);case 'bf':return !!(D.meals&&D.meals.breakfast);case 'lu':return !!(D.meals&&D.meals.lunch);
  case 'w1':return (D.water||0)>=Math.ceil(wg/2);case 'sn':return !!(D.meals&&D.meals.snack);case 'di':return !!(D.meals&&D.meals.dinner);
- case 'w2':return (D.water||0)>=wg;case 'st':return !!(D.checks&&D.checks.stretch);case 'bed':return null;
+ case 'w2':return (D.water||0)>=wg;case 'st':return !!(D.checks&&D.checks.stretch);case 'bed':case 'kc':case 'wind':return null;
  }
+ if(/^wb\d+$/.test(id))return (D.water||0)>=+id.slice(2);
  return null;
 }
 function schedStatus(id,d,nowMin){
@@ -1579,22 +1579,104 @@ function schedStatus(id,d,nowMin){
  var t=tMin(schedTime(id)),grace=id==='work'?60:30;
  if(nowMin>t+grace)return 'overdue';if(nowMin>=t-30)return 'now';return 'later';
 }
+function hm(m){m=Math.max(0,Math.min(1439,Math.round(m)));return pad(Math.floor(m/60))+':'+pad(m%60);}
+/* water: one checkpoint per bottle, spread evenly from waking to the "water goal done" time */
+function bottleTimes(){
+ var n=S.settings.waterGoal||7,a=tMin(schedTime('wake')),b=tMin(schedTime('w2')),out=[],k;
+ if(b<=a)b=a+12*60;
+ for(k=1;k<n;k++)out.push(hm(a+(b-a)*k/n));
+ return out;
+}
+function schedTime(id){
+ if(/^wb\d+$/.test(id)){var bt=bottleTimes()[+id.slice(2)-1];if(bt)return bt;}
+ var s=(S.settings.sched||{})[id];if(s)return s;for(var i=0;i<DEFSCHED.length;i++)if(DEFSCHED[i][0]===id)return DEFSCHED[i][1];return '00:00';
+}
+function schedList(){
+ var n=S.settings.waterGoal||7,L=DEFSCHED.map(function(r){return {id:r[0],label:r[0]==='w2'?'Water: bottle '+n+' of '+n+', goal done':r[2],edit:true};}),k;
+ for(k=1;k<n;k++)L.push({id:'wb'+k,label:'Water: bottle '+k+' of '+n+' done',edit:false});
+ L.forEach(function(r){r.time=schedTime(r.id);});
+ return L.sort(function(x,y){return tMin(x.time)-tMin(y.time);});
+}
 function schedRows(d,nowMin){
- return DEFSCHED.map(function(r){return {id:r[0],time:schedTime(r[0]),label:r[2],st:schedStatus(r[0],d,nowMin)};});
+ return schedList().map(function(r){return {id:r.id,time:r.time,label:r.label,edit:r.edit,st:schedStatus(r.id,d,nowMin)};});
 }
 function nowMinutes(){var n=new Date();return n.getHours()*60+n.getMinutes();}
 var STLAB={done:'✓ done',now:'DO NOW',overdue:'OVERDUE',later:'later',info:''};
 function scheduleCard(){
  var d=today(),rows=schedRows(d,nowMinutes()),od=rows.filter(function(r){return r.st==='overdue';}).length;
  var t='<div class="card"><h3>Today\'s schedule</h3><p class="small muted">'+(od?'<b class="bad">'+od+' overdue.</b> Do the first one now, then keep going.':'You are on schedule.')+' Items check off by themselves when you log them. Change a time if your day needs it.</p>';
- t+=rows.map(function(r){return '<div class="wl"><input type="time" class="in" style="width:96px;min-height:36px;flex:none" value="'+r.time+'" data-chg="sched" data-id="'+r.id+'" aria-label="Time"><div style="flex:1;min-width:0">'+esc(r.label)+'</div><span class="small '+(r.st==='overdue'?'bad':r.st==='done'?'good':r.st==='now'?'warn':'muted')+'" style="white-space:nowrap"><b>'+STLAB[r.st]+'</b></span></div>';}).join('');
- t+='<button class="btn ghost sm" data-act="schedics">Download schedule (.ics)</button></div>';
+ t+=rows.map(function(r){return '<div class="wl">'+(r.edit?'<input type="time" class="in" style="width:124px;min-height:36px;flex:none" value="'+r.time+'" data-chg="sched" data-id="'+r.id+'" aria-label="Time">':'<span class="mono small" style="width:124px;flex:none;padding-left:12px">'+r.time+'</span>')+'<div style="flex:1;min-width:0">'+esc(r.label)+'</div><span class="small '+(r.st==='overdue'?'bad':r.st==='done'?'good':r.st==='now'?'warn':'muted')+'" style="white-space:nowrap"><b>'+STLAB[r.st]+'</b></span></div>';}).join('');
+ t+=icsNote()+'<button class="btn ghost sm" data-act="schedics">Add the next 4 weeks to my calendar (alarms)</button><p class="small muted">Water bottles are spread evenly from wake-up to the water-done time. Move those two times and the bottles follow.</p></div>';
  return t;
 }
-function schedICS(){
- var d=today().replace(/-/g,''),L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DayOneFit//EN'];
- DEFSCHED.forEach(function(r){var tm=schedTime(r[0]).replace(':','')+'00';L.push('BEGIN:VEVENT','UID:dayone-sched-'+r[0]+'@dayonefit','DTSTAMP:'+d+'T000000','DTSTART:'+d+'T'+tm,'DURATION:PT'+(r[0]==='work'?'60M':'15M'),'RRULE:FREQ=DAILY','SUMMARY:Day One: '+r[2],'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+r[2],'END:VALARM','END:VEVENT');});
- L.push('END:VCALENDAR');return L.join('\r\n');
+/* exact instructions for each schedule item ("do this now" card and calendar alarms) */
+function mealIdx(slot,d){var n=MEALS[slot].opts.length;return ((diffDays(S.settings.startDate,d)%n)+n)%n;}
+var SSLOT={bf:'breakfast',lu:'lunch',sn:'snack',di:'dinner'};
+function schedDetail(id,d){
+ var D=getDay(d),wg=S.settings.waterGoal||7,w=D.water||0,sl=SSLOT[id];
+ if(sl){var i=mealIdx(sl,d),M=MEALS[sl];return {t:M.label.replace(/\s*\(.*\)/,'')+': eat exactly this',b:M.opts[i]+' About '+M.k[i]+' kcal and '+M.p[i]+' g protein. Eat it sitting down, no seconds.',slot:sl};}
+ if(/^wb\d+$/.test(id)||id==='w2'){var k=id==='w2'?wg:+id.slice(2);return {t:'Drink bottle '+k+' of '+wg+' now',b:'Fill a 16 oz bottle and finish it in the next 30 minutes. You are at '+w+' of '+wg+' today.'+(w<k-1?' You are behind: drink one extra bottle in the next hour.':''),water:true};}
+ switch(id){
+  case 'wake':return {t:'Weigh in, then drink',b:'Bathroom first, then step on the scale before you eat or drink anything. Log it below. Then drink a full glass of water and do 5 minutes of easy mobility.'};
+  case 'work':{var p=planFor(d);return {t:'Workout: '+p.name,b:'Open the workout below. Start with the warm-up, check each box as you finish it, and be done in 60 minutes.'};}
+  case 'kc':return {t:'Kitchen closed',b:'Nothing else to eat today except your one planned treat. Brush your teeth now. Hungry? Drink water or tea and wait 20 minutes.'};
+  case 'st':return {t:'Stretch routine',b:'8 stretches, about 8 minutes, on the floor. Check each one off below.',stretch:true};
+  case 'wind':return {t:'Wind down for bed',b:'TV and phone off or dimmed. Pack tomorrow\u2019s food and gym bag, lay out clothes, set your alarm. Lights out at '+schedTime('bed')+'.'};
+  case 'bed':return {t:'Lights out',b:'In bed with the lights off by '+schedTime('bed')+'. Phone charges outside the bedroom or face down across the room. Log your sleep in the morning.'};
+ }
+ return {t:id,b:''};
+}
+function nowItem(d,nowMin){
+ var rows=schedRows(d,nowMin),i,cur=null,nxt=null,bed=rows.filter(function(r){return r.id==='bed';})[0];
+ if(bed&&nowMin>=tMin(bed.time))return {cur:bed,next:null,overdue:[],missed:rows.filter(function(r){return r.st==='overdue';})};
+ /* only steps from the last 3 hours stay on the card; older misses are counted, not nagged */
+ for(i=0;i<rows.length;i++){if((rows[i].st==='overdue'&&nowMin-tMin(rows[i].time)<=180)||rows[i].st==='now'){cur=rows[i];break;}}
+ if(!cur){for(i=rows.length-1;i>=0;i--){var r=rows[i];if(r.st==='info'&&nowMin>=tMin(r.time)&&nowMin<tMin(r.time)+60){cur=r;break;}}}
+ var after=cur?tMin(cur.time):nowMin;
+ for(i=0;i<rows.length;i++){if(rows[i]!==cur&&tMin(rows[i].time)>Math.max(after,nowMin)&&rows[i].st!=='done'){nxt=rows[i];break;}}
+ var od=rows.filter(function(r){return r.st==='overdue';});
+ return {cur:cur,next:nxt,overdue:od.filter(function(r){return nowMin-tMin(r.time)<=180;}),missed:od.filter(function(r){return nowMin-tMin(r.time)>180;})};
+}
+function nowCard(){
+ var d=today(),nm=nowMinutes(),o=nowItem(d,nm),h='<div class="card" style="border:2px solid var(--accent)">';
+ if(o.cur){
+  var x=schedDetail(o.cur.id,d);
+  h+='<div class="row"><b class="small" style="color:var(--accent);letter-spacing:.06em">'+(o.cur.st==='overdue'?'<span class="bad">OVERDUE, DO IT NOW</span>':'DO THIS NOW')+'</b><span class="sp"></span><span class="mono small">'+o.cur.time+'</span></div>'+
+   '<h2 style="margin:6px 0 4px">'+esc(x.t)+'</h2><p style="margin:0 0 8px">'+esc(x.b)+'</p><div class="chips">';
+  if(x.slot)h+='<button class="pill on" data-act="mealstat" data-slot="'+x.slot+'" data-v="planned">I ate it as planned</button><button class="pill" data-act="foodopen" data-slot="'+x.slot+'">I ate something else</button>';
+  if(x.water)h+='<button class="pill on" data-act="water" data-n="1">Drank it (+1 bottle)</button>';
+  if(x.stretch)h+='<button class="pill on" data-act="stretchdone">Stretch done</button>';
+  h+='</div>';
+  if(o.overdue.length>1)h+='<p class="small bad" style="margin:8px 0 0"><b>'+o.overdue.length+' things overdue.</b> Do this one, then the next one shows up here.</p>';
+ } else {
+  h+='<b class="small" style="color:var(--accent);letter-spacing:.06em">ALL CAUGHT UP</b><p style="margin:6px 0 0">Nothing due right now.</p>';
+ }
+ if(o.next){var y=schedDetail(o.next.id,d);h+='<p class="small muted" style="margin:10px 0 0"><b>Next at '+o.next.time+':</b> '+esc(y.t)+'</p>';}
+ var mw=o.missed.filter(function(r){return r.id==='work';}).length;
+ if(o.missed.length)h+='<p class="small warn" style="margin:8px 0 0">Missed earlier: '+esc(o.missed.map(function(r){return r.label.replace(/,.*$/,'');}).slice(0,4).join(', '))+(o.missed.length>4?' and '+(o.missed.length-4)+' more':'')+'.'+(mw?' The workout still counts today: do a 30-minute version before dinner.':' Log what you can and stay on the next step.')+'</p>';
+ return h+icsNote()+'</div>';
+}
+function icsNote(){
+ var u=S.settings.icsUntil,t=today();
+ if(!u||u<t)return '<div class="row" style="margin-top:10px"><div class="small muted" style="flex:1">'+(u?'Your phone alarms ran out on '+fmtD(u)+'.':'Want your phone to tell you each step?')+'</div><button class="btn sm" style="width:auto;margin:0" data-act="schedics">Get phone alarms</button></div>';
+ if(diffDays(t,u)<=3)return '<div class="row" style="margin-top:10px"><div class="small warn" style="flex:1">Phone alarms end '+fmtD(u)+'. Add the next 4 weeks.</div><button class="btn sm" style="width:auto;margin:0" data-act="schedics">Add next 4 weeks</button></div>';
+ return '';
+}
+function icsEsc(x){return String(x).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');}
+function icsFold(line){var out=[],i=0;while(line.length-i>73){out.push((i?' ':'')+line.slice(i,i+73));i+=73;}out.push((i?' ':'')+line.slice(i));return out.join('\r\n');}
+/* 4 weeks of dated events, one alarm per step, with that day's exact meal and workout. Starts after the last export so nothing doubles up. */
+function schedICS(days){
+ days=days||28;
+ var t=today(),u=S.settings.icsUntil,start=(u&&u>=t)?addDays(u,1):t,stamp=t.replace(/-/g,'')+'T000000',L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DayOneFit//EN','X-WR-CALNAME:Day One Fit'],i;
+ for(i=0;i<days;i++){
+  var d=addDays(start,i),dd=d.replace(/-/g,'');
+  schedList().forEach(function(r){
+   var x=schedDetail(r.id,d),tm=r.time.replace(':','')+'00';
+   L.push('BEGIN:VEVENT','UID:dayone-'+dd+'-'+r.id+'@dayonefit','DTSTAMP:'+stamp,'DTSTART:'+dd+'T'+tm,'DURATION:PT'+(r.id==='work'?'60M':'10M'),icsFold('SUMMARY:'+icsEsc(x.t)),icsFold('DESCRIPTION:'+icsEsc(x.b)),'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY',icsFold('DESCRIPTION:'+icsEsc(x.t)),'END:VALARM','END:VEVENT');
+  });
+ }
+ L.push('END:VCALENDAR');
+ return {text:L.join('\r\n'),start:start,end:addDays(start,days-1)};
 }
 function coachDays(n,incToday){
  var out=[],t=today(),d=incToday?t:addDays(t,-1);
@@ -1644,6 +1726,7 @@ function catchUp(){
  if(getDay(yd).sleep&&getDay(yd).sleep.hours&&+getDay(yd).sleep.hours<6)add(78,'Short night: adjust today','Under 6 hours. Keep the weights but cut 1 set per lift and skip all-out sprints today. Zone 2 is fine.');
  if(n.vsPlan>0.5){var xk=Math.min(300,Math.round(n.vsPlan*250/25)*25);add(n.vsPlan>1.5?85:62,'Weight is '+f1(n.vsPlan)+' lb behind plan','Close the gap without crash dieting: cut about '+xk+' kcal/day or add 2 extra zone 2 sessions (30 min) this week, not both. Check again in 7 days.');}
  if(n.vsPlan>4)add(66,'Goal date is slipping','You are over 4 lb behind. A realistic fix is moving the goal date out '+Math.ceil(n.vsPlan/Math.max(0.8,n.planRate))+' weeks instead of crash dieting.',{a:'shiftgoal',w:Math.ceil(n.vsPlan/Math.max(0.8,n.planRate)),label:'Move goal date out '+Math.ceil(n.vsPlan/Math.max(0.8,n.planRate))+' wk'});
+  if(wk.tm&&wk.tm.tripLong>=2)add(58,'Workouts cost more than 60 minutes','Door to door you averaged '+Math.round(wk.tm.tripAvg)+' min, '+wk.tm.tripLong+' trips over '+TRIP_MAX+'. Pack the bag the night before, start the warm-up within 5 minutes of arriving, do supersets back to back, and leave as soon as the stretch is done.');
   if(wk.tm&&(wk.tm.long>=2||wk.tm.gappy>=2))add(57,'Workouts are running long','Your workouts are running long or have 15+ minute gaps (avg '+(wk.tm.avg!=null?Math.round(wk.tm.avg):'?')+' min, '+wk.tm.long+' over '+LONG_MIN+'). Use the rest timer, keep rests to 60-90 seconds, put the phone away between sets and drop optional extras. Long and distracted workouts raise fatigue without adding results.');
  if(wk.alc>=8||wk.alcDays>=1)add(wk.alcDays?74:58,'Alcohol is costing you','You logged '+wk.alc+' drinks this week'+(wk.alcDays?', with '+wk.alcDays+' heavy day'+(wk.alcDays>1?'s':''):'')+'. Each drink is about 150 kcal and pauses fat burning for hours, and it wrecks sleep. Cap it at 2 drinks, twice a week, or cut it entirely until the next test.');
  if(wk.stress!=null&&wk.stress>=4)add(64,'Stress is running high','Average stress '+f1(wk.stress)+' of 5. High stress raises cortisol, which drives belly fat, cravings and poor sleep. Keep the workouts but make zone 2 your cardio (no extra sprints), take a 10 minute walk after lunch, and protect your lights-out time.');
@@ -1670,7 +1753,7 @@ function scoreCard(){
   '<tr><td>Workouts done</td><td>'+w.work+' of '+w.n+'</td></tr><tr><td>Avg checklist</td><td>'+Math.round(w.pct*100)+'%</td></tr><tr><td>Days food logged</td><td>'+w.logged+' of '+w.n+'</td></tr>'+
   '<tr><td>Avg calories</td><td>'+(w.kcal!=null?w.kcal+' (target '+kcalGoal()+')':'log meals')+'</td></tr><tr><td>Avg protein</td><td>'+(w.prot!=null?w.prot+' g (target '+protGoal()+')':'—')+'</td></tr>'+
   '<tr><td>Water goal days</td><td>'+w.water+' of '+w.n+'</td></tr><tr><td>Avg sleep</td><td>'+(w.sleep!=null?f1(w.sleep)+' h':'log sleep')+'</td></tr>'+
-  '<tr><td>Avg workout length</td><td>'+(w.tm.avg!=null?Math.round(w.tm.avg)+' min'+(w.tm.long?', '+w.tm.long+' over '+LONG_MIN:''):'check boxes as you go')+'</td></tr><tr><td>Zone minutes (extra)</td><td>'+(w.zones.some(function(v){return v>0;})?'Z2 '+w.zones[1]+', Z3 '+w.zones[2]+', hard Z4-5 '+(w.zones[3]+w.zones[4]):'log zone minutes')+'</td></tr><tr><td>Extra activity</td><td>'+w.xmin+' min'+(w.xkc?', about '+w.xkc+' kcal':'')+'</td></tr><tr><td>Alcohol drinks</td><td>'+w.alc+'</td></tr><tr><td>Avg stress</td><td>'+(w.stress!=null?f1(w.stress)+' of 5':'log it')+'</td></tr><tr><td>Weight change</td><td>'+(w.dw!=null?(w.dw>0?'+':'')+f1(w.dw)+' lb':'—')+'</td></tr></table><p class="small muted">Grade: workouts 40%, checklist 25%, food logging 15%, water 10%, sleep 10%. A is 90+.</p></div>';
+  '<tr><td>Avg workout length</td><td>'+(w.tm.avg!=null?Math.round(w.tm.avg)+' min'+(w.tm.long?', '+w.tm.long+' over '+LONG_MIN:''):'check boxes as you go')+'</td></tr><tr><td>Door to door</td><td>'+(w.tm.tripAvg!=null?Math.round(w.tm.tripAvg)+' min avg over '+w.tm.tripN+(w.tm.tripLong?', '+w.tm.tripLong+' over '+TRIP_MAX:', all within '+TRIP_MAX):'tap Leaving and Back on Today')+'</td></tr><tr><td>Zone minutes (extra)</td><td>'+(w.zones.some(function(v){return v>0;})?'Z2 '+w.zones[1]+', Z3 '+w.zones[2]+', hard Z4-5 '+(w.zones[3]+w.zones[4]):'log zone minutes')+'</td></tr><tr><td>Extra activity</td><td>'+w.xmin+' min'+(w.xkc?', about '+w.xkc+' kcal':'')+'</td></tr><tr><td>Alcohol drinks</td><td>'+w.alc+'</td></tr><tr><td>Avg stress</td><td>'+(w.stress!=null?f1(w.stress)+' of 5':'log it')+'</td></tr><tr><td>Weight change</td><td>'+(w.dw!=null?(w.dw>0?'+':'')+f1(w.dw)+' lb':'—')+'</td></tr></table><p class="small muted">Grade: workouts 40%, checklist 25%, food logging 15%, water 10%, sleep 10%. A is 90+.</p></div>';
 }
 function milestoneCard(){
  var st=S.settings,rows='',d=st.startDate,ma=wSeries().ma,i=0;
@@ -2157,8 +2240,42 @@ function timingCard(d){
 }
 function weekTiming(){
  var ds=coachDays(7,true),ss=[];ds.forEach(function(d){timeSessions(d,false).filter(function(s){return s.n>=3;}).forEach(function(s){ss.push(s);});});
- var lens=ss.map(function(s){return s.len;});
- return {n:ss.length,avg:lens.length?mean(lens):null,long:ss.filter(function(s){return s.len>LONG_MIN;}).length,gappy:ss.filter(function(s){return s.longest>=15;}).length};
+ var lens=ss.map(function(s){return s.len;}),tr=ds.map(tripOf).filter(function(x){return x&&x.len!=null&&x.len>=5;}),tl=tr.map(function(x){return x.len;});
+ return {n:ss.length,avg:lens.length?mean(lens):null,long:ss.filter(function(s){return s.len>LONG_MIN;}).length,gappy:ss.filter(function(s){return s.longest>=15;}).length,
+  tripN:tr.length,tripAvg:tl.length?mean(tl):null,tripLong:tr.filter(function(x){return x.len>TRIP_MAX;}).length,tripOver:tr.length?mean(tr.map(function(x){return x.over;})):null};
+}
+/* door to door: "leaving to work out" until "back, done" (walk there, change, warm-up, lifts, cardio, stretch, walk back) */
+var TRIP_MAX=60;
+function tripOf(d){
+ var D=getDay(d),t=D.trip;if(!t||!t.out)return null;
+ var o={out:t.out,back:t.back||null,len:t.back?Math.round((t.back-t.out)/60000):null};
+ var inn=stampList(d,true).filter(function(x){return x.t>=t.out&&(!t.back||x.t<=t.back);});
+ if(inn.length>=2){o.gymStart=inn[0].t;o.gymEnd=inn[inn.length-1].t;o.gym=Math.round((o.gymEnd-o.gymStart)/60000);}
+ if(o.len!=null){o.over=Math.max(0,o.len-TRIP_MAX);if(o.gym!=null){o.before=Math.round((o.gymStart-t.out)/60000);o.after=Math.round((t.back-o.gymEnd)/60000);}}
+ return o;
+}
+function hmOf(ts){var x=new Date(ts);return pad(x.getHours())+':'+pad(x.getMinutes());}
+function tripCard(d){
+ var o=tripOf(d),isT=d===today(),h='<div class="card"><div class="row"><h3 style="margin:0">Workout clock (door to door)</h3><span class="sp"></span><span class="small muted">limit '+TRIP_MAX+' min</span></div>';
+ if(!o){
+  return h+'<p class="small muted" style="margin:4px 0 8px">Tap when you start walking to the gym, and again when you are back at your desk or car. This is the real time a workout costs you.</p>'+
+   (isT?'<button class="btn" data-act="tripgo">I’m leaving to work out now</button>':'<p class="small muted">Not recorded for this day.</p>')+'</div>';
+ }
+ h+='<div class="row" style="margin-top:8px"><label class="small" style="flex:1">Left<input type="time" class="in" value="'+hmOf(o.out)+'" data-chg="trip" data-k="out" aria-label="Time you left"></label><label class="small" style="flex:1">Back'+
+  '<input type="time" class="in" value="'+(o.back?hmOf(o.back):'')+'" data-chg="trip" data-k="back" aria-label="Time you got back"></label></div>';
+ if(!o.back){
+  var so=Math.max(0,Math.round((Date.now()-o.out)/60000));
+  h+=(isT?'<p class="small" style="margin:8px 0">Started '+tFmt(o.out)+(so<600?', '+so+' min so far. Be back by '+tFmt(o.out+TRIP_MAX*60000)+'.':'.')+'</p>':'')+'<button class="btn" data-act="tripback">I’m back, workout done</button>';
+ } else {
+  h+='<p style="margin:8px 0 4px"><b class="'+(o.over?'bad':'good')+'">'+o.len+' min door to door</b>'+(o.over?' <span class="small bad">('+o.over+' over your limit)</span>':'')+'</p>';
+  if(o.gym!=null)h+='<div class="small">Training (first to last check): <b>'+o.gym+' min</b>. Getting there and changing: <b>'+o.before+' min</b>. Wrapping up and getting back: <b>'+o.after+' min</b>.</div>';
+  else h+='<div class="small muted">Check boxes during the workout to see how much of this was training versus travel.</div>';
+  if(o.over){
+   var big=o.gym==null?null:(o.before+o.after>20?'travel and changing ('+(o.before+o.after)+' min): pack the bag the night before and change fast':'the workout itself: keep rests to 60-90 seconds and do the supersets back to back');
+   h+='<div class="small bad" style="margin-top:4px">Biggest leak: '+(big||'unknown, check boxes as you go next time')+'.</div>';
+  }
+ }
+ return h+'<button class="btn ghost sm" style="margin-top:8px" data-act="tripclear">Clear</button></div>';
 }
 
 /* ---------- actions ---------- */
@@ -2182,7 +2299,7 @@ function act(a,t){
  case 'aicopy':{var pr=aiPrompt(t.dataset.slot,UI.date);if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(pr).then(function(){toast('Prompt copied. Paste it with your photo in Claude.');},function(){toast('Could not copy');});}else toast('Copy not available here');break;}
  case 'aianalyze':{var sl=t.dataset.slot,dt2=UI.date;UI.aibusy=sl;render();aiAnalyze(sl,dt2).then(function(r){UI.aibusy=null;aiApply(sl,dt2,r);render();toast('Analysis added');},function(e){UI.aibusy=null;render();var mm=e.message==='nokey'?'Add your API key in More first, or tap Copy AI prompt.':e.message==='nophoto'?'Take a photo of this meal first.':e.message;toast(mm);});break;}
  case 'coachfix':{var fx;try{fx=JSON.parse(t.dataset.fx);}catch(e){fx=null;}if(fx)coachFix(fx);break;}
- case 'schedics':download('day-one-fit-schedule.ics',schedICS());break;
+ case 'schedics':{var ic=schedICS(28);S.settings.icsUntil=ic.end;save();shareICS(ic.text,'day-one-fit-'+ic.start+'.ics');toast('Open the file, then tap Add All');render();break;}
  case 'tlpose':UI.tl.pose=t.dataset.p;render();break;
  case 'tlsec':UI.tl.sec=+t.dataset.s;render();break;
  case 'tlopt':UI.tl[t.dataset.o]=!UI.tl[t.dataset.o];render();break;
@@ -2225,6 +2342,9 @@ function act(a,t){
   var plan2=planFor(UI.date).ex.filter(function(e){return e[0]===t.dataset.ex;})[0];
   while(D.sets[t.dataset.ex].length<(plan2?plan2[1]:0))D.sets[t.dataset.ex].push({});
   D.sets[t.dataset.ex].push({});save();render();break;
+ case 'tripgo':{var Dt=ensureDay(UI.date);Dt.trip={out:Date.now()};save();toast('Clock started. Go.');render();break;}
+ case 'tripback':{var Db=ensureDay(UI.date);if(Db.trip&&Db.trip.out){Db.trip.back=Math.max(Db.trip.out,Date.now());save();render();}break;}
+ case 'tripclear':{var Dc=ensureDay(UI.date);delete Dc.trip;save();render();break;}
  case 'gtg':{var Dg=ensureDay(UI.date);Dg.gtg=Math.max(0,(Dg.gtg||0)+(+t.dataset.n));save();render();break;}
  case 'cpick':cSetPick(UI.date,t.dataset.b,t.dataset.v);render();break;
  case 'partrep':partToggle(UI.date,t.dataset.id,t.dataset.p,+t.dataset.i,weekOf(UI.date));render();break;
@@ -2298,6 +2418,7 @@ function chg(k,t){
  case 'cardio':{D=ensureDay(UI.date);D.cardio=D.cardio||{};var c=D.cardio[t.dataset.id]||(D.cardio[t.dataset.id]={}),f=t.dataset.f;if(f==='note')c.note=t.value;else{var n=numOrU(t.value);if(n===undefined)delete c[f];else c[f]=n;}save();var hz=$('#hz-'+t.dataset.id);if(hz)hz.textContent=hrLine(c);break;}
  case 'scanfile':{var scf=t.files&&t.files.length?Array.prototype.slice.call(t.files,0,3):null;if(!scf)return;var sm=$('#xa-scan');if(sm)sm.textContent='Reading the screen…';scanScreen(scf).then(function(r){scanFill(r);},function(e){var m2=$('#xa-scan');if(m2)m2.textContent=e.message==='nokey'?'Add your API key in More first, or tap Copy scan prompt and use the Claude app.':e.message;});t.value='';break;}
  case 'parttime':{D=ensureDay(UI.date);D.cardio=D.cardio||{};var pcc=D.cardio[t.dataset.id]||(D.cardio[t.dataset.id]={});pcc.p=pcc.p||{};var pa=pcc.p[t.dataset.p]=pcc.p[t.dataset.p]||[],pi=+t.dataset.i;while(pa.length<=pi)pa.push({});var pv=numOrU(t.value);if(pv===undefined||pv<=0||pv>3600){delete pa[pi].t;}else{pa[pi].t=Math.round(pv*100)/100;if(!pa[pi].d){pa[pi].d=true;pa[pi].ts=Date.now();}}partSync(pcc,t.dataset.id,weekOf(UI.date));save();render();break;}
+ case 'trip':{var Dr=ensureDay(UI.date),tv2=t.value;if(!/^\d\d:\d\d$/.test(tv2))break;var ms=new Date(UI.date+'T'+tv2+':00').getTime();Dr.trip=Dr.trip||{};Dr.trip[t.dataset.k]=ms;if(Dr.trip.back&&Dr.trip.out&&Dr.trip.back<Dr.trip.out){toast('Back time is before the start');delete Dr.trip.back;}if(!Dr.trip.out)delete Dr.trip;save();render();break;}
  case 'sched':{var tv=t.value;S.settings.sched=S.settings.sched||{};if(/^\d\d:\d\d$/.test(tv)){S.settings.sched[t.dataset.id]=tv;save();render();}break;}
  case 'bcalc':{UI.bc[t.dataset.k]=t.value;var bo=$('#bc-out');if(bo)bo.innerHTML=bcOut(bcCalc());break;}
  case 'kcal':{D=ensureDay(UI.date);D.kcal=D.kcal||{};var kv=numOrU(t.value);if(kv===undefined||kv<0)delete D.kcal[t.dataset.slot];else D.kcal[t.dataset.slot]=Math.round(kv);save();render();break;}
@@ -2336,7 +2457,7 @@ function chg(k,t){
 document.addEventListener('click',function(e){var t=e.target.closest('[data-act]');if(t)act(t.dataset.act,t);});
 document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.live){if(t.dataset.live==='tlseek'){TL.t=tlTotal()*(+t.value)/1000;if(TL.run)tlPause();tlFrame();return;}UI.cmp[t.dataset.live]=+t.value;drawCompare();}if(t&&t.dataset&&t.dataset.fq){FQ.q=t.value;foodRows();}});
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.chg)chg(t.dataset.chg,t);});
-window.__dayone={cPick:cPick,cSetPick:cSetPick,progress:progress,MEALS:MEALS,FOODS:FOODS,WORKOUTS:WORKOUTS,CARDIO:CARDIO,PARTS:PARTS,timeSessions:timeSessions,stampList:stampList,weekTiming:weekTiming,timingCard:timingCard,warmCard:warmCard,stretchCard:stretchCard,PARTS:PARTS,partCounts:partCounts,partToggle:partToggle,partsHTML:partsHTML,trendGroups:trendGroups,trendsCard:trendsCard,weekZones:weekZones,scanParse:scanParse,scanScreen:scanScreen,scanFill:scanFill,scanActivity:scanActivity,extraAdd:extraAdd,extraCard:extraCard,actKcal:actKcal,extraKcal:extraKcal,allowUse:allowUse,allowCard:allowCard,bodyRead:bodyRead,readParse:readParse,readLatest:readLatest,alcOf:alcOf,stressCard:stressCard,planFor:planFor,workoutDone:workoutDone,numbers:numbers,catchUp:catchUp,coachStatus:coachStatus,week7:week7,schedRows:schedRows,coachFix:coachFix,protOf:protOf,protDay:protDay,addFood:addFood,aiParse:aiParse,aiAnalyze:aiAnalyze,aiApply:aiApply,tlFrames:tlFrames,tlState:tlState,navyBF:navyBF,bmiBF:bmiBF,bodyCard:bodyCard,bcCalc:bcCalc,coachView:coachView,sizeCard:sizeCard,FOODS:FOODS,mealBlock:mealBlock,schedICS:schedICS,tgtRate:tgtRate,paceCard:paceCard,actualRate:actualRate,kcalDay:kcalDay,kcalOf:kcalOf,strengthHTML:strengthHTML,energyHTML:energyHTML,liftIndex:liftIndex,POSE:POSE,figHTML:figHTML,barHTML:barHTML,EX:EX,hrMax:hrMax,zoneOf:zoneOf,hrTarget:hrTarget,hrProgress:hrProgress,hrOpen:hrOpen,HR:HR,hrRestAvg:hrRestAvg,buildICS:buildICS,nextDue:nextDue,dueItems:dueItems,reminderCard:reminderCard,TESTS:TESTS,parseVal:parseVal,saveTest:saveTest,testDue:testDue,openTest:openTest,heatRGBA:heatRGBA,defRGBA:defRGBA,lumOf:lumOf,loadBP:loadBP,bPut:bPut,fillPhotos:fillPhotos,BP:function(){return BP;},T:T,tick:tick,buildPhases:buildPhases,tStart:tStart,tStop:tStop,poolR:poolR,S:function(){return S;},UI:UI,render:render,act:act,chg:chg,wSeries:wSeries,dayStats:dayStats,gl:gl,ymd:ymd,load:load};
+window.__dayone={tripOf:tripOf,tripCard:tripCard,nowItem:nowItem,nowCard:nowCard,schedDetail:schedDetail,schedList:schedList,bottleTimes:bottleTimes,mealIdx:mealIdx,cPick:cPick,cSetPick:cSetPick,progress:progress,MEALS:MEALS,FOODS:FOODS,WORKOUTS:WORKOUTS,CARDIO:CARDIO,PARTS:PARTS,timeSessions:timeSessions,stampList:stampList,weekTiming:weekTiming,timingCard:timingCard,warmCard:warmCard,stretchCard:stretchCard,PARTS:PARTS,partCounts:partCounts,partToggle:partToggle,partsHTML:partsHTML,trendGroups:trendGroups,trendsCard:trendsCard,weekZones:weekZones,scanParse:scanParse,scanScreen:scanScreen,scanFill:scanFill,scanActivity:scanActivity,extraAdd:extraAdd,extraCard:extraCard,actKcal:actKcal,extraKcal:extraKcal,allowUse:allowUse,allowCard:allowCard,bodyRead:bodyRead,readParse:readParse,readLatest:readLatest,alcOf:alcOf,stressCard:stressCard,planFor:planFor,workoutDone:workoutDone,numbers:numbers,catchUp:catchUp,coachStatus:coachStatus,week7:week7,schedRows:schedRows,coachFix:coachFix,protOf:protOf,protDay:protDay,addFood:addFood,aiParse:aiParse,aiAnalyze:aiAnalyze,aiApply:aiApply,tlFrames:tlFrames,tlState:tlState,navyBF:navyBF,bmiBF:bmiBF,bodyCard:bodyCard,bcCalc:bcCalc,coachView:coachView,sizeCard:sizeCard,FOODS:FOODS,mealBlock:mealBlock,schedICS:schedICS,tgtRate:tgtRate,paceCard:paceCard,actualRate:actualRate,kcalDay:kcalDay,kcalOf:kcalOf,strengthHTML:strengthHTML,energyHTML:energyHTML,liftIndex:liftIndex,POSE:POSE,figHTML:figHTML,barHTML:barHTML,EX:EX,hrMax:hrMax,zoneOf:zoneOf,hrTarget:hrTarget,hrProgress:hrProgress,hrOpen:hrOpen,HR:HR,hrRestAvg:hrRestAvg,buildICS:buildICS,nextDue:nextDue,dueItems:dueItems,reminderCard:reminderCard,TESTS:TESTS,parseVal:parseVal,saveTest:saveTest,testDue:testDue,openTest:openTest,heatRGBA:heatRGBA,defRGBA:defRGBA,lumOf:lumOf,loadBP:loadBP,bPut:bPut,fillPhotos:fillPhotos,BP:function(){return BP;},T:T,tick:tick,buildPhases:buildPhases,tStart:tStart,tStop:tStop,poolR:poolR,S:function(){return S;},UI:UI,render:render,act:act,chg:chg,wSeries:wSeries,dayStats:dayStats,gl:gl,ymd:ymd,load:load};
 render();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 })();
