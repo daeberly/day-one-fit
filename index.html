@@ -422,6 +422,7 @@ function mealBlock(slot,d){
  return '<div class="card"><h3>'+esc(M.label)+'</h3><p>'+esc(M.opts[idx])+'</p>'+(n>1?'<details><summary>Other options</summary><ul class="tight small">'+others+'</ul></details>':'')+
   '<div class="chips">'+btns.map(function(b){return '<button class="pill '+(st===b[0]?'on':'')+'" data-act="mealstat" data-slot="'+slot+'" data-v="'+b[0]+'">'+b[1]+'</button>';}).join('')+
   '<button class="pill" data-act="photo" data-slot="'+slot+'">Photo</button></div>'+
+  (slot==='other'?'':'<div class="row" style="margin-top:8px"><span class="small muted" style="white-space:nowrap">Ate at</span><input type="time" class="in" value="'+esc((D.mealT&&D.mealT[slot])||'')+'" data-chg="mealtime" data-slot="'+slot+'" aria-label="Time you ate '+esc(M.label)+'"><span class="small muted" style="white-space:nowrap">'+((D.mealT&&D.mealT[slot])?'':'fills in when you log it')+'</span></div>')+
   '<input type="file" accept="image/*" hidden data-chg="photo" data-slot="'+slot+'" id="pf-'+slot+'">'+
   '<input class="in full" placeholder="What did you actually eat? (optional)" value="'+esc(note)+'" data-chg="mealnote" data-slot="'+slot+'">'+
   '<div class="row" style="margin-top:8px"><input class="in" inputmode="numeric" placeholder="'+(slot==='other'?'calories (optional)':'calories, about '+kcalEst(slot,d))+'" value="'+((D.kcal&&D.kcal[slot]!=null)?D.kcal[slot]:'')+'" data-chg="kcal" data-slot="'+slot+'" aria-label="Calories for '+esc(M.label)+'"><span class="small muted" style="white-space:nowrap">'+(slot==='other'?'kcal':'counts '+kcalOf(slot,d)+' kcal')+'</span></div>'+
@@ -429,7 +430,7 @@ function mealBlock(slot,d){
 }
 function mealExtra(slot,d){
  var D=getDay(d),fl=foodList(slot,d),ai=D.ai&&D.ai[slot],h='<div class="chips" style="margin-top:8px"><button class="pill" data-act="foodopen" data-slot="'+slot+'">+ Add food</button><button class="pill" data-act="aianalyze" data-slot="'+slot+'">Analyze photo with AI</button><button class="pill" data-act="aicopy" data-slot="'+slot+'">Copy AI prompt</button></div>';
- if(fl.length)h+='<div style="margin-top:6px">'+fl.map(function(f){return '<div class="wl"><div style="flex:1;min-width:0" class="small">'+esc(f.n)+' <span class="muted">'+f.k+' kcal, '+f.p+' g</span></div><button class="iconbtn" data-act="fooddel" data-slot="'+slot+'" data-id="'+f.id+'" aria-label="Remove">×</button></div>';}).join('')+'<div class="small muted">Protein: '+protOf(slot,d)+' g</div></div>';
+ if(fl.length)h+='<div style="margin-top:6px">'+fl.map(function(f){return '<div class="wl"><div style="flex:1;min-width:0" class="small">'+(f.t?'<span class="mono muted">'+t12(f.t)+'</span> ':'')+esc(f.n)+' <span class="muted">'+f.k+' kcal, '+f.p+' g</span></div><button class="iconbtn" data-act="fooddel" data-slot="'+slot+'" data-id="'+f.id+'" aria-label="Remove">×</button></div>';}).join('')+'<div class="small muted">Protein: '+protOf(slot,d)+' g</div></div>';
  else if(slot!=='other'&&protOf(slot,d))h+='<div class="small muted" style="margin-top:4px">about '+protOf(slot,d)+' g protein</div>';
  if(ai)h+='<div class="small" style="margin-top:6px;padding:8px;border-radius:10px;background:var(--card2,rgba(255,255,255,.06))"><b class="'+(ai.v==='good'?'good':ai.v==='avoid'?'bad':'warn')+'">AI says: '+(ai.v==='good'?'good choice':ai.v==='avoid'?'avoid this one':'okay, adjust')+'</b> <span class="muted">('+esc(ai.c)+' confidence)</span><br>'+esc(ai.a)+'</div>';
  if(UI.aibusy===slot)h+='<div class="small muted">Analyzing…</div>';
@@ -449,6 +450,40 @@ function slotNow(d){
  for(i=0;i<order.length;i++){var sl=order[i][1];if(!(D.meals&&D.meals[sl])&&nm<=tMin(schedTime(order[i][0]))+120)return sl;}
  return nm>=tMin(schedTime('di'))?'treat':'other';
 }
+function t12(hhmm){var p=String(hhmm).split(':'),h=+p[0];return (h%12||12)+':'+p[1]+(h<12?'a':'p');}
+/* one-tap drinks and fruit: [label on button, FOODS name] */
+var QUICK=[['Chocolate milk','Chocolate milk, 2%'],['Choc milk bottle','Chocolate milk, bottle'],['Orange juice','Orange juice'],['Apple juice','Apple juice'],['Grape juice','Grape juice'],['Lemonade / punch','Lemonade or fruit punch'],['Banana','Banana'],['Apple','Apple'],['Orange','Orange'],['Clementine','Clementine'],['Berries','Berries'],['Grapes','Grapes']];
+function foodIdx(name){for(var i=0;i<FOODS.length;i++)if(FOODS[i][0]===name)return i;return -1;}
+function quickAdd(name,d,tm){
+ var i=foodIdx(name);if(i<0)return null;var f=FOODS[i],mt=FMETA[f[0]]||{};
+ addFood('other',d,{n:f[0]+' ('+f[1]+')',k:f[2],p:f[3],s:mt.s||0,a:mt.a||0,c:mt.c,m:1,src:'quick',t:tm||(d===today()?nowT():null)});
+ return f;
+}
+function quickCount(name,d){return foodList('other',d).filter(function(x){return x.src==='quick'&&x.n.indexOf(name+' (')===0;}).length;}
+function quickCard(d){
+ var isT=d===today(),qt=UI.qt||(isT?nowT():'12:00'),U=allowUse(d);
+ var h='<div class="card"><div class="row"><h3 style="margin:0">Quick add: drinks and fruit</h3><span class="sp"></span><span class="small muted">1 tap = 1 serving</span></div>'+
+  '<div class="row" style="margin:6px 0"><span class="small muted" style="white-space:nowrap">When</span><input type="time" class="in" id="qt" value="'+qt+'" data-chg="quickt" aria-label="Time eaten"><button class="btn ghost sm" style="width:auto;margin:0" data-act="quicknow">Now</button></div><div class="chips">';
+ QUICK.forEach(function(q){var i=foodIdx(q[1]);if(i<0)return;var f=FOODS[i],n=quickCount(q[1],d);h+='<button class="pill'+(n?' on':'')+'" data-act="quick" data-n="'+esc(q[1])+'">'+esc(q[0])+' <span'+(n?' style="opacity:.75"':' class="muted"')+'>'+f[2]+'</span>'+(n?' <b>×'+n+'</b>':'')+'</button>';});
+ h+='</div>';
+ if(U)h+='<p class="small '+(U.free>50?'bad':'muted')+'" style="margin:6px 0 0">Free sugar today: '+Math.round(U.free)+' of 50 g'+(U.free>50?'. Over: water or plain milk only for the rest of the day.':'.')+' Whole fruit does not count; juice and chocolate milk do.</p>';
+ return h+'<p class="small muted" style="margin:4px 0 0">Saved under Other food with the time. Remove a mistake there with ×.</p></div>';
+}
+function eatLog(d){
+ var D=getDay(d),out=[];
+ ['breakfast','lunch','snack','dinner','treat'].forEach(function(sl){var t=D.mealT&&D.mealT[sl];if(t&&D.meals&&D.meals[sl]&&D.meals[sl]!=='skip')out.push({t:t,l:MEALS[sl].label.replace(/\s*\(.*\)/,''),k:kcalOf(sl,d)});});
+ foodList('other',d).forEach(function(f){if(f.t)out.push({t:f.t,l:f.n.replace(/\s*\(.*\)$/,''),k:f.k||0});});
+ return out.sort(function(a,b){return a.t<b.t?-1:a.t>b.t?1:0;});
+}
+function eatCard(d){
+ var L=eatLog(d),kc=schedTime('kc');if(!L.length)return '';
+ var late=L.filter(function(x){return x.t>kc;}),first=L[0].t,last=L[L.length-1].t,win=(tMin(last)-tMin(first))/60;
+ var h='<div class="card"><h3>When you ate</h3>'+L.map(function(x){return '<div class="wl"><span class="mono small" style="width:56px;flex:none">'+t12(x.t)+'</span><div style="flex:1;min-width:0" class="small">'+esc(x.l)+(x.t>kc?' <b class="bad">after kitchen closed</b>':'')+'</div><span class="small muted">'+x.k+' kcal</span></div>';}).join('');
+ h+='<p class="small muted" style="margin:6px 0 0">Eating window: '+t12(first)+' to '+t12(last)+(L.length>1?' ('+f1(win)+' h)':'')+'. Kitchen closes at '+t12(kc)+'.</p>';
+ if(late.length)h+='<p class="small bad" style="margin:4px 0 0">'+late.length+' after kitchen closed. Tomorrow: brush your teeth right after dinner, and drink water or tea if you get hungry.</p>';
+ return h+'</div>';
+}
+function lateDays(){var kc=schedTime('kc');return coachDays(7,false).filter(function(d){return eatLog(d).some(function(x){return x.t>kc;});}).length;}
 function viewFood(){
  var d=UI.date,isT=d===today(),D=getDay(d),wg=S.settings.waterGoal||7,water=D.water||0,bott='',i,left=kcalGoal()-kcalDay(d),pl=protGoal()-protDay(d),sl=slotNow(d);
  for(i=0;i<Math.max(wg,water);i++)bott+='<i class="'+(i<water?'f':'')+'"></i>';
@@ -461,7 +496,7 @@ function viewFood(){
  h+='<div class="card"><div class="row"><h3 style="margin:0">Water</h3><span class="sp"></span><span class="small muted">'+water+' of '+wg+' bottles (16 oz)</span></div><div class="bottles">'+bott+'</div>';
  if(isT){var due=bottleTimes().filter(function(t){return tMin(t)<=nowMinutes();}).length;h+='<p class="small '+(water<due?'bad':'muted')+'" style="margin:4px 0">'+(water<due?'Behind: you should be at '+due+' by now. Drink one now.':'On pace. Next bottle by '+(bottleTimes()[water]||schedTime('w2'))+'.')+'</p>';}
  h+='<div class="row"><button class="btn ghost sm" data-act="water" data-n="-1">− 1</button><button class="btn sm" data-act="water" data-n="1">+ 1 bottle</button></div></div>';
- h+='<h2>Meals</h2>'+SLOTS.map(function(s){return mealBlock(s,d);}).join('');
+ h+=quickCard(d)+'<h2>Meals</h2>'+SLOTS.map(function(s){return mealBlock(s,d);}).join('')+eatCard(d);
  h+=allowCard(d);
  return h;
 }
@@ -653,7 +688,7 @@ function viewMore(){
  '<button class="btn" data-act="export">Export data (no photos)</button><button class="btn ghost" data-act="exportall">Export everything with photos</button>'+
  '<button class="btn ghost" data-act="import">Import a backup</button><input type="file" accept="application/json,.json" hidden id="imp" data-chg="import"></div>'+
  '<div class="card"><h3>Put it on your home screen</h3><p class="small">iPhone: open this page in Safari, tap Share, then Add to Home Screen. Android: Chrome menu, then Install app or Add to Home Screen.</p></div>'+
- aiCard()+'<div class="card"><button class="btn danger" data-act="reset">Erase all data</button></div><p class="small muted" style="text-align:center">Day One Fit v21</p>';
+ aiCard()+'<div class="card"><button class="btn danger" data-act="reset">Erase all data</button></div><p class="small muted" style="text-align:center">Day One Fit v22</p>';
 }
 function render(){
  var app=$('#app');
@@ -1432,7 +1467,8 @@ var FOODS=[
 ];
 var FQ={slot:null,q:'',mult:1};
 function addFood(slot,d,o){
- var D=ensureDay(d);D.foods=D.foods||{};(D.foods[slot]=D.foods[slot]||[]).push({id:uid(),n:o.n,k:o.k,p:o.p,s:o.s,a:o.a,c:o.c,m:o.m,src:o.src});
+ var D=ensureDay(d),tm=o.t||(d===today()?nowT():null);D.foods=D.foods||{};(D.foods[slot]=D.foods[slot]||[]).push({id:uid(),n:o.n,k:o.k,p:o.p,s:o.s,a:o.a,c:o.c,m:o.m,src:o.src,t:tm||undefined});
+ if(slot!=='other'&&tm&&!(D.mealT&&D.mealT[slot])){D.mealT=D.mealT||{};D.mealT[slot]=tm;}
  D.meals=D.meals||{};if(!D.meals[slot])D.meals[slot]=slot==='other'?'ate':'swap';
  if(D.kcal)delete D.kcal[slot];if(D.prot)delete D.prot[slot];
  save();
@@ -1787,6 +1823,7 @@ function catchUp(){
  if(getDay(yd).sleep&&getDay(yd).sleep.hours&&+getDay(yd).sleep.hours<6)add(78,'Short night: adjust today','Under 6 hours. Keep the weights but cut 1 set per lift and skip all-out sprints today. Zone 2 is fine.');
  if(n.vsPlan>0.5){var xk=Math.min(300,Math.round(n.vsPlan*250/25)*25);add(n.vsPlan>1.5?85:62,'Weight is '+f1(n.vsPlan)+' lb behind plan','Close the gap without crash dieting: cut about '+xk+' kcal/day or add 2 extra zone 2 sessions (30 min) this week, not both. Check again in 7 days.');}
  if(n.vsPlan>4)add(66,'Goal date is slipping','You are over 4 lb behind. A realistic fix is moving the goal date out '+Math.ceil(n.vsPlan/Math.max(0.8,n.planRate))+' weeks instead of crash dieting.',{a:'shiftgoal',w:Math.ceil(n.vsPlan/Math.max(0.8,n.planRate)),label:'Move goal date out '+Math.ceil(n.vsPlan/Math.max(0.8,n.planRate))+' wk'});
+  var ldn=lateDays();if(ldn>=3)add(59,'Eating after the kitchen closes','You ate after '+t12(schedTime('kc'))+' on '+ldn+' of the last 7 days. Late snacks are the easiest calories to cut. After dinner: brush your teeth, then only water or tea.');
   if(wk.tm&&wk.tm.tripLong>=2)add(58,'Workouts cost more than 60 minutes','Door to door you averaged '+Math.round(wk.tm.tripAvg)+' min, '+wk.tm.tripLong+' trips over '+TRIP_MAX+'. Pack the bag the night before, start the warm-up within 5 minutes of arriving, do supersets back to back, and leave as soon as the stretch is done.');
   if(wk.tm&&(wk.tm.long>=2||wk.tm.gappy>=2))add(57,'Workouts are running long','Your workouts are running long or have 15+ minute gaps (avg '+(wk.tm.avg!=null?Math.round(wk.tm.avg):'?')+' min, '+wk.tm.long+' over '+LONG_MIN+'). Use the rest timer, keep rests to 60-90 seconds, put the phone away between sets and drop optional extras. Long and distracted workouts raise fatigue without adding results.');
  if(wk.alc>=8||wk.alcDays>=1)add(wk.alcDays?74:58,'Alcohol is costing you','You logged '+wk.alc+' drinks this week'+(wk.alcDays?', with '+wk.alcDays+' heavy day'+(wk.alcDays>1?'s':''):'')+'. Each drink is about 150 kcal and pauses fat burning for hours, and it wrecks sleep. Cap it at 2 drinks, twice a week, or cut it entirely until the next test.');
@@ -1990,10 +2027,10 @@ function readHTML(){
 }
 
 /* ---------- fruit, juice, milk, cheese allowances ---------- */
-FOODS.push(['Orange juice','8 oz',110,2],['Apple juice','8 oz',115,0],['Skim milk','1 cup',85,8],['Whole milk','1 cup',150,8],['Chocolate milk, 2%','8 oz',190,8],
+FOODS.push(['Chocolate milk, bottle','14 oz',330,14],['Grape juice','8 oz',150,1],['Lemonade or fruit punch','8 oz',120,0],['Clementine','1',35,1],['Pear','1 medium',100,1],['Orange juice','8 oz',110,2],['Apple juice','8 oz',115,0],['Skim milk','1 cup',85,8],['Whole milk','1 cup',150,8],['Chocolate milk, 2%','8 oz',190,8],
  ['Mango','1 cup',100,1],['Pineapple','1 cup',80,1],['Watermelon','2 cups',90,2],['Strawberries','1 cup',50,1],['Dried fruit or raisins','1/4 cup',120,1],
  ['Cheddar or Swiss','1 oz',115,7],['Mozzarella, part skim','1 oz',72,7],['Parmesan','1 oz',110,10],['Cream cheese','2 tbsp',100,2]);
-var FMETA={'Banana':{s:14,c:'fruit'},'Apple':{s:19,c:'fruit'},'Berries':{s:10,c:'fruit'},'Orange':{s:12,c:'fruit'},'Grapes':{s:23,c:'fruit'},'Mango':{s:23,c:'fruit'},'Pineapple':{s:16,c:'fruit'},'Watermelon':{s:18,c:'fruit'},'Strawberries':{s:7,c:'fruit'},'Dried fruit or raisins':{s:29,c:'fruit'},
+var FMETA={'Chocolate milk, bottle':{s:47,a:24,c:'choc'},'Grape juice':{s:36,a:36,c:'juice'},'Lemonade or fruit punch':{s:28,a:28,c:'juice'},'Clementine':{s:7,c:'fruit'},'Pear':{s:17,c:'fruit'},'Banana':{s:14,c:'fruit'},'Apple':{s:19,c:'fruit'},'Berries':{s:10,c:'fruit'},'Orange':{s:12,c:'fruit'},'Grapes':{s:23,c:'fruit'},'Mango':{s:23,c:'fruit'},'Pineapple':{s:16,c:'fruit'},'Watermelon':{s:18,c:'fruit'},'Strawberries':{s:7,c:'fruit'},'Dried fruit or raisins':{s:29,c:'fruit'},
  'Orange juice':{s:21,a:21,c:'juice'},'Apple juice':{s:24,a:24,c:'juice'},'Soda or juice':{s:40,a:40,c:'juice'},
  'Milk, 2%':{s:12,c:'milk'},'Skim milk':{s:12,c:'milk'},'Whole milk':{s:12,c:'milk'},'Chocolate milk, 2%':{s:27,a:14,c:'choc'},'Latte, whole milk':{s:12,c:'milk'},'Sweet coffee drink':{s:35,a:30,c:'juice'},
  'Cheese':{s:0,c:'cheese'},'String cheese':{s:0,c:'cheese'},'Cheddar or Swiss':{s:0,c:'cheese'},'Mozzarella, part skim':{s:0,c:'cheese'},'Parmesan':{s:0,c:'cheese'},'Cottage cheese, low fat':{s:4,c:'cheese'},'Cream cheese':{s:1,c:'cheese'},
@@ -2353,6 +2390,8 @@ function act(a,t){
  case 'scanlabelpick':{var lf2=$('#fl-file');if(lf2)lf2.click();break;}
  case 'labelcopy':{var lp=labelPrompt(FQ.slot,UI.date);if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(lp).then(function(){toast('Prompt copied. Paste it with your photo in Claude, then use Custom entry.');});}else toast('Copy is not available here');break;}
  case 'scanadd':{var R2=UI.lscan&&UI.lscan.r,it=R2&&R2.items[+t.dataset.i],m3=FQ.mult;if(!it)break;addFood(FQ.slot,UI.date,{n:it.n+(m3!==1?' x'+m3:'')+(it.sv?' ('+it.sv+')':''),k:Math.round(it.k*m3),p:Math.round(it.p*m3),s:it.s!=null?Math.round(it.s*m3):undefined,a:it.a!=null?Math.round(it.a*m3):undefined,m:m3,src:'scan'});foodAdded(t,it.n);break;}
+ case 'quick':{var qn=t.dataset.n,qtv=UI.qt||(UI.date===today()?nowT():'12:00'),qf=quickAdd(qn,UI.date,qtv);if(qf){toast('Added '+qf[0]+' at '+t12(qtv));render();}break;}
+ case 'quicknow':UI.qt=null;render();break;
  case 'foodundo':{var Du=ensureDay(UI.date),la=Du.foods&&Du.foods[FQ.slot];if(la){Du.foods[FQ.slot]=la.filter(function(z){return z.id!==t.dataset.id;});save();}var fe=$('#fadded');if(fe)fe.innerHTML=foodAddedHTML();break;}
  case 'foodclose':{var fo=$('#foodov');if(fo)fo.remove();render();break;}
  case 'foodmult':FQ.mult=+t.dataset.m;{var fo2=$('#foodov');if(fo2){fo2.innerHTML=foodHTML();foodRows();var fi=$('#fq');if(fi)fi.value=FQ.q;}}break;
@@ -2420,7 +2459,7 @@ function act(a,t){
  case 'warmchk':warmToggle(UI.date,t.dataset.i);render();break;
  case 'stretchchk':stretchToggle(UI.date,t.dataset.i);render();break;
  case 'stretchdone':D=ensureDay(UI.date);D.checks=D.checks||{};D.checks.stretch=!D.checks.stretch;save();render();break;
- case 'mealstat':D=ensureDay(UI.date);D.meals=D.meals||{};D.meals[t.dataset.slot]=D.meals[t.dataset.slot]===t.dataset.v?undefined:t.dataset.v;if(!D.meals[t.dataset.slot])delete D.meals[t.dataset.slot];save();render();break;
+ case 'mealstat':{D=ensureDay(UI.date);var msl=t.dataset.slot;D.meals=D.meals||{};D.meals[msl]=D.meals[msl]===t.dataset.v?undefined:t.dataset.v;if(!D.meals[msl])delete D.meals[msl];D.mealT=D.mealT||{};if(!D.meals[msl]||D.meals[msl]==='skip')delete D.mealT[msl];else if(!D.mealT[msl]&&UI.date===today())D.mealT[msl]=nowT();save();render();break;}
  case 'water':D=ensureDay(UI.date);D.water=Math.max(0,(D.water||0)+(+t.dataset.n));save();render();break;
  case 'photo':{var inp=$('#pf-'+t.dataset.slot);if(inp)inp.click();break;}
  case 'viewphoto':openViewer(t.dataset.id);break;
@@ -2489,6 +2528,8 @@ function chg(k,t){
  case 'sched':{var tv=t.value;S.settings.sched=S.settings.sched||{};if(/^\d\d:\d\d$/.test(tv)){S.settings.sched[t.dataset.id]=tv;save();render();}break;}
  case 'bcalc':{UI.bc[t.dataset.k]=t.value;var bo=$('#bc-out');if(bo)bo.innerHTML=bcOut(bcCalc());break;}
  case 'kcal':{D=ensureDay(UI.date);D.kcal=D.kcal||{};var kv=numOrU(t.value);if(kv===undefined||kv<0)delete D.kcal[t.dataset.slot];else D.kcal[t.dataset.slot]=Math.round(kv);save();render();break;}
+ case 'mealtime':{var Dm=ensureDay(UI.date),mv=t.value;Dm.mealT=Dm.mealT||{};if(/^\d\d:\d\d$/.test(mv)){Dm.mealT[t.dataset.slot]=mv;Dm.meals=Dm.meals||{};if(!Dm.meals[t.dataset.slot])Dm.meals[t.dataset.slot]='planned';}else delete Dm.mealT[t.dataset.slot];save();render();break;}
+ case 'quickt':UI.qt=/^\d\d:\d\d$/.test(t.value)?t.value:null;break;
  case 'mealnote':D=ensureDay(UI.date);D.mealNotes=D.mealNotes||{};D.mealNotes[t.dataset.slot]=t.value;
   if(t.value.trim()){D.meals=D.meals||{};if(!D.meals[t.dataset.slot])D.meals[t.dataset.slot]='swap';}
   save();render();break;
@@ -2524,7 +2565,7 @@ function chg(k,t){
 document.addEventListener('click',function(e){var t=e.target.closest('[data-act]');if(t)act(t.dataset.act,t);});
 document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.live){if(t.dataset.live==='tlseek'){TL.t=tlTotal()*(+t.value)/1000;if(TL.run)tlPause();tlFrame();return;}UI.cmp[t.dataset.live]=+t.value;drawCompare();}if(t&&t.dataset&&t.dataset.fq){FQ.q=t.value;foodRows();}});
 document.addEventListener('change',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.chg)chg(t.dataset.chg,t);});
-window.__dayone={viewFood:viewFood,slotNow:slotNow,labelParse:labelParse,labelPrompt:labelPrompt,labelScan:labelScan,scanResHTML:scanResHTML,tripOf:tripOf,tripCard:tripCard,nowItem:nowItem,nowCard:nowCard,schedDetail:schedDetail,schedList:schedList,bottleTimes:bottleTimes,mealIdx:mealIdx,cPick:cPick,cSetPick:cSetPick,progress:progress,MEALS:MEALS,FOODS:FOODS,WORKOUTS:WORKOUTS,CARDIO:CARDIO,PARTS:PARTS,timeSessions:timeSessions,stampList:stampList,weekTiming:weekTiming,timingCard:timingCard,warmCard:warmCard,stretchCard:stretchCard,PARTS:PARTS,partCounts:partCounts,partToggle:partToggle,partsHTML:partsHTML,trendGroups:trendGroups,trendsCard:trendsCard,weekZones:weekZones,scanParse:scanParse,scanScreen:scanScreen,scanFill:scanFill,scanActivity:scanActivity,extraAdd:extraAdd,extraCard:extraCard,actKcal:actKcal,extraKcal:extraKcal,allowUse:allowUse,allowCard:allowCard,bodyRead:bodyRead,readParse:readParse,readLatest:readLatest,alcOf:alcOf,stressCard:stressCard,planFor:planFor,workoutDone:workoutDone,numbers:numbers,catchUp:catchUp,coachStatus:coachStatus,week7:week7,schedRows:schedRows,coachFix:coachFix,protOf:protOf,protDay:protDay,addFood:addFood,aiParse:aiParse,aiAnalyze:aiAnalyze,aiApply:aiApply,tlFrames:tlFrames,tlState:tlState,navyBF:navyBF,bmiBF:bmiBF,bodyCard:bodyCard,bcCalc:bcCalc,coachView:coachView,sizeCard:sizeCard,FOODS:FOODS,mealBlock:mealBlock,schedICS:schedICS,tgtRate:tgtRate,paceCard:paceCard,actualRate:actualRate,kcalDay:kcalDay,kcalOf:kcalOf,strengthHTML:strengthHTML,energyHTML:energyHTML,liftIndex:liftIndex,POSE:POSE,figHTML:figHTML,barHTML:barHTML,EX:EX,hrMax:hrMax,zoneOf:zoneOf,hrTarget:hrTarget,hrProgress:hrProgress,hrOpen:hrOpen,HR:HR,hrRestAvg:hrRestAvg,buildICS:buildICS,nextDue:nextDue,dueItems:dueItems,reminderCard:reminderCard,TESTS:TESTS,parseVal:parseVal,saveTest:saveTest,testDue:testDue,openTest:openTest,heatRGBA:heatRGBA,defRGBA:defRGBA,lumOf:lumOf,loadBP:loadBP,bPut:bPut,fillPhotos:fillPhotos,BP:function(){return BP;},T:T,tick:tick,buildPhases:buildPhases,tStart:tStart,tStop:tStop,poolR:poolR,S:function(){return S;},UI:UI,render:render,act:act,chg:chg,wSeries:wSeries,dayStats:dayStats,gl:gl,ymd:ymd,load:load};
+window.__dayone={quickAdd:quickAdd,quickCount:quickCount,eatLog:eatLog,lateDays:lateDays,QUICK:QUICK,viewFood:viewFood,slotNow:slotNow,labelParse:labelParse,labelPrompt:labelPrompt,labelScan:labelScan,scanResHTML:scanResHTML,tripOf:tripOf,tripCard:tripCard,nowItem:nowItem,nowCard:nowCard,schedDetail:schedDetail,schedList:schedList,bottleTimes:bottleTimes,mealIdx:mealIdx,cPick:cPick,cSetPick:cSetPick,progress:progress,MEALS:MEALS,FOODS:FOODS,WORKOUTS:WORKOUTS,CARDIO:CARDIO,PARTS:PARTS,timeSessions:timeSessions,stampList:stampList,weekTiming:weekTiming,timingCard:timingCard,warmCard:warmCard,stretchCard:stretchCard,PARTS:PARTS,partCounts:partCounts,partToggle:partToggle,partsHTML:partsHTML,trendGroups:trendGroups,trendsCard:trendsCard,weekZones:weekZones,scanParse:scanParse,scanScreen:scanScreen,scanFill:scanFill,scanActivity:scanActivity,extraAdd:extraAdd,extraCard:extraCard,actKcal:actKcal,extraKcal:extraKcal,allowUse:allowUse,allowCard:allowCard,bodyRead:bodyRead,readParse:readParse,readLatest:readLatest,alcOf:alcOf,stressCard:stressCard,planFor:planFor,workoutDone:workoutDone,numbers:numbers,catchUp:catchUp,coachStatus:coachStatus,week7:week7,schedRows:schedRows,coachFix:coachFix,protOf:protOf,protDay:protDay,addFood:addFood,aiParse:aiParse,aiAnalyze:aiAnalyze,aiApply:aiApply,tlFrames:tlFrames,tlState:tlState,navyBF:navyBF,bmiBF:bmiBF,bodyCard:bodyCard,bcCalc:bcCalc,coachView:coachView,sizeCard:sizeCard,FOODS:FOODS,mealBlock:mealBlock,schedICS:schedICS,tgtRate:tgtRate,paceCard:paceCard,actualRate:actualRate,kcalDay:kcalDay,kcalOf:kcalOf,strengthHTML:strengthHTML,energyHTML:energyHTML,liftIndex:liftIndex,POSE:POSE,figHTML:figHTML,barHTML:barHTML,EX:EX,hrMax:hrMax,zoneOf:zoneOf,hrTarget:hrTarget,hrProgress:hrProgress,hrOpen:hrOpen,HR:HR,hrRestAvg:hrRestAvg,buildICS:buildICS,nextDue:nextDue,dueItems:dueItems,reminderCard:reminderCard,TESTS:TESTS,parseVal:parseVal,saveTest:saveTest,testDue:testDue,openTest:openTest,heatRGBA:heatRGBA,defRGBA:defRGBA,lumOf:lumOf,loadBP:loadBP,bPut:bPut,fillPhotos:fillPhotos,BP:function(){return BP;},T:T,tick:tick,buildPhases:buildPhases,tStart:tStart,tStop:tStop,poolR:poolR,S:function(){return S;},UI:UI,render:render,act:act,chg:chg,wSeries:wSeries,dayStats:dayStats,gl:gl,ymd:ymd,load:load};
 render();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 })();

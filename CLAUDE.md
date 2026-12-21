@@ -48,7 +48,7 @@ State is one object `S` saved to `localStorage` key `dayone.v1`:
 - `S.weights`: `[{id,date,w,time,tod,...}]`. The 7-day moving average (`wSeries().ma`) drives all pace math, not single readings.
 - `S.days[YYYY-MM-DD]`:
   - `sets{exId:[{w,r,done,ts}]}`, `cardio{id:{done,dts,min,rpe,hravg,hrpk,hrrec,note,p{partId:[{d,t,ts}]}}}`
-  - `meals{slot:status}`, `mealNotes`, `kcal{slot}` (typed override), `prot{slot}`, `foods{slot:[{id,n,k,p,s,a,c,m,src}]}`, `ai{slot:{v,a,c}}`
+  - `meals{slot:status}`, `mealT{slot:'HH:MM'}` (time eaten), `mealNotes`, `kcal{slot}` (typed override), `prot{slot}`, `foods{slot:[{id,n,k,p,s,a,c,m,src,t}]}` (`t` = 'HH:MM' eaten), `ai{slot:{v,a,c}}`
   - `water`, `sleep{hours,bed}`, `checks{stretch}`, `stretch{idx:ts}`, `warm{idx:ts}`, `hr[]`, `energy`, `feel`, `notes`
   - `stress` (1-5), `alc` (drinks, 150 kcal each, counted in `kcalDay`)
   - `extra[{id,a,min,dist,rpe,hr,hx,hrr,z[5],w,wx,sp,spx,cad,cadx,kc,n,src}]` (anything off-plan)
@@ -68,7 +68,7 @@ State is one object `S` saved to `localStorage` key `dayone.v1`:
 - Feature areas (search for these names):
   - Coach: `coachView, numbers, numbersCard, scheduleCard/schedRows/schedICS, catchUp/catchHTML/coachFix, coachStatus/coachBadge, week7/scoreCard, milestoneCard, sizeCard, doDontCard, trendsCard/trendGroups`.
   - Body: `bodyCard, navyBF, bmiBF, bcCalc` (BMI, tape body fat, waist-to-height).
-  - Food: `viewFood, slotNow, kcalOf/kcalDay/protOf, addFood, foodOpen, foodAdded/foodAddedHTML, allowCard, aiAnalyze/aiParse/aiApply, aiCard`. Label/menu scan: `labelPrompt/labelParse/labelScan` via the shared `aiImages(files,prompt,maxTok)` (accepts data URLs for tests), results in `UI.lscan`, shown by `scanResHTML`, added with act `scanadd` (src 'scan').
+  - Food: `viewFood, slotNow, kcalOf/kcalDay/protOf, addFood, foodOpen, foodAdded/foodAddedHTML, allowCard, aiAnalyze/aiParse/aiApply, aiCard`. Label/menu scan: `labelPrompt/labelParse/labelScan` via the shared `aiImages(files,prompt,maxTok)` (accepts data URLs for tests), results in `UI.lscan`, shown by `scanResHTML`, added with act `scanadd` (src 'scan'). Meal times and quick add: `QUICK` buttons, `quickAdd(name,d,tm)` (Other slot, src 'quick'), `quickCount, quickCard` (time in `UI.qt`), `eatLog/eatCard` (timeline vs kitchen-closed time), `lateDays` (Coach flag at 3+ of 7), chg `mealtime`, `t12`.
   - Activity: `extraCard/extraAdd, scanScreen/scanParse/scanFill, actKcal`.
   - Step logs and timing: `partsHTML/partToggle, warmCard, stretchCard, timeSessions/timingCard/weekTiming`, door-to-door `tripOf/tripCard` (`TRIP_MAX` 60).
   - Daily schedule: `DEFSCHED` (editable times in `S.settings.sched`), `schedList/schedRows` (adds per-bottle water rows `wb1..`, from `bottleTimes`), `schedDetail` (exact instructions per step), `nowItem/nowCard` (Do this now card; steps older than 3 h become 'missed'; at bedtime only lights out), `schedICS(days)` (dated events with alarms, starts after `icsUntil`), `icsNote`.
@@ -93,7 +93,7 @@ cd tests && npm install && npm test
 ```
 
 - `test-core.js` (116 checks): setup, workouts, overload engine, heart rate, reminders, tests, settings.
-- `test-coach.js` (212 checks): Coach, schedule, catch-up, food, AI (mocked fetch), body composition, allowances, extra activity, scans, trends, step logs, timing.
+- `test-coach.js` (231 checks): Coach, schedule, catch-up, food, AI (mocked fetch), body composition, allowances, extra activity, scans, trends, step logs, timing.
 - All must pass before any commit. Add checks for every new feature in `test-coach.js`.
 - Also syntax-check the inline script (`new Function(script)`) and, for UI changes, take a 390 px wide Playwright screenshot.
 
@@ -112,7 +112,7 @@ cd tests && npm install && npm test
 - He wants honest limits and honest math, not hype. Give real numbers and say when something is an estimate.
 - Memory rule from his account: always get his explicit approval before sending or deleting emails or sending calendar invites.
 
-## Status: v21 (Dec 20, 2026)
+## Status: v22 (Dec 21, 2026)
 
 Delivered so far:
 
@@ -122,6 +122,7 @@ Delivered so far:
 - v11: fruit, juice, milk, cheese allowances and free-sugar tracking.
 - v12-v17: extra activity logging (searchable list), screen scan via AI, machine kcal, heart rate avg/max/recovery, avg/max watts/speed/cadence, zone minutes, training baseline and trends.
 - v18: step-by-step checklists (speed/agility/plyo, finisher, pool, zone 2), warm-up and stretch checklists, silent timestamps and workout timing with long-workout flags.
+- v22: meal and snack times (Ate at, auto-filled), one-tap chocolate milk, juices and fruit with a time, When you ate timeline with after-kitchen-closed flag.
 - v21: Food tab (meals, water pace, allowances moved off Today); scan a nutrition label, menu, package or plate with AI and add servings.
 - v20: Do this now card, wake 6:00 / lights out 9:30 default day, bottle-by-bottle water, kitchen-closed and wind-down steps, 4-week phone alarms with each day's exact meals, door-to-door workout clock.
 - v19: cardio choices on Thu/Sun (swim, bike, row, run, incline walk) and an indoor speed day; pull-up program (strict, band-assisted, negatives, optional practice); assisted dips; arm and lateral-raise work with supersets to keep Wed/Sat near 60 min; no seafood; more protein foods; Add food feedback fix.
