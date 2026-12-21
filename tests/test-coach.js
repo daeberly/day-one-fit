@@ -99,7 +99,7 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  // ics
  ok(A.schedICS(2).text.includes('BEGIN:VALARM')&&A.schedICS(2).text.includes('DTSTART:'),'schedule ics');
  // more tab
- A.UI.tab='more';A.render();ok(/Food photo AI/.test(d.body.textContent)&&/v21/.test(d.body.textContent),'more has AI card + version');
+ A.UI.tab='more';A.render();ok(/Food photo AI/.test(d.body.textContent)&&/v22/.test(d.body.textContent),'more has AI card + version');
 
  // stress + alcohol
  A.UI.tab='today';A.UI.date=t0;A.render();
@@ -365,6 +365,34 @@ const addD=(s,n)=>{const x=new Date(s+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+
  ok(/Added to this meal \(1\)/.test(d.querySelector('#fadded').textContent),'scan add shows in the added list');
  click('[data-act=foodclose]');A.UI.lscan=null;A.UI.date=t0;A.UI.tab='today';
  ok(errors.length===0,'no errors v21 '+errors.join('|'));
+ // ---- v22: meal times, quick drinks and fruit, eating timeline ----
+ A.UI.tab='food';A.UI.date=t0;A.render();
+ ok(d.querySelectorAll('[data-chg=mealtime]').length===5,'each meal and snack has an Ate at time');
+ const v_D=S.days[t0]=S.days[t0]||{};delete v_D.meals;delete v_D.mealT;delete (v_D.foods||{}).other;A.render();
+ click('[data-act=mealstat][data-slot=breakfast][data-v=planned]');ok(/^\d\d:\d\d$/.test(v_D.mealT.breakfast),'marking a meal eaten records the time now');
+ set('[data-chg=mealtime][data-slot=breakfast]','06:45');ok(v_D.mealT.breakfast==='06:45','edit the meal time like the weigh-in time');
+ set('[data-chg=mealtime][data-slot=snack]','15:10');ok(v_D.mealT.snack==='15:10'&&v_D.meals.snack==='planned','typing a time logs the snack');
+ click('[data-act=mealstat][data-slot=snack][data-v=planned]');ok(!v_D.meals.snack&&!v_D.mealT.snack,'un-marking clears the time');
+ click('[data-act=mealstat][data-slot=lunch][data-v=skip]');ok(!v_D.mealT.lunch,'skipped meal has no time');
+ const v_past=addD(t0,-1);S.days[v_past]={};A.UI.date=v_past;A.render();click('[data-act=mealstat][data-slot=dinner][data-v=planned]');ok(!(S.days[v_past].mealT||{}).dinner,'past day: no guessed time, type it in');
+ A.UI.date=t0;A.render();
+ ok(A.QUICK.length>=10&&d.querySelectorAll('[data-act=quick]').length===A.QUICK.length,'quick drinks and fruit buttons all resolve to foods');
+ ok(/Chocolate milk/.test(d.body.textContent)&&/Orange juice/.test(d.body.textContent)&&/Banana/.test(d.body.textContent),'chocolate milk, juice and fruit on the Food tab');
+ const v_U0=A.allowUse(t0),v_c0=(v_U0.u.choc||{n:0}).n,v_f0=(v_U0.u.fruit||{n:0}).n,v_a0=v_U0.free;set('#qt','10:15');click('[data-act=quick][data-n="Chocolate milk, 2%"]');
+ const v_o=v_D.foods.other;ok(v_o.length===1&&v_o[0].t==='10:15'&&v_o[0].k===190&&v_o[0].c==='choc'&&v_o[0].src==='quick','one tap logs chocolate milk with the chosen time');
+ click('[data-act=quick][data-n="Chocolate milk, 2%"]');click('[data-act=quick][data-n="Banana"]');
+ ok(A.quickCount('Chocolate milk, 2%',t0)===2&&/×2/.test(d.querySelector('[data-act=quick][data-n="Chocolate milk, 2%"]').textContent),'button shows how many today');
+ const v_U=A.allowUse(t0);ok(v_U.u.choc.n-v_c0===2&&v_U.u.fruit.n-v_f0===1&&v_U.free-v_a0===28,'quick adds count in the allowances and free sugar');
+ click('[data-act=quicknow]');click('[data-act=quick][data-n="Orange juice"]');ok(/^\d\d:\d\d$/.test(v_D.foods.other[3].t),'Now resets the time to now');
+ v_D.foods.other[3].t='20:40';A.render();
+ const v_el=A.eatLog(t0);ok(v_el[0].t==='06:45'&&v_el[v_el.length-1].t==='20:40'&&v_el.some(x=>/Chocolate milk/.test(x.l)),'eating timeline in time order');
+ ok(/When you ate/.test(d.body.textContent)&&/after kitchen closed/.test(d.body.textContent)&&/Eating window/.test(d.body.textContent),'timeline flags eating after the kitchen closes');
+ ok(/10:15a/.test(d.body.textContent),'food items show their time');
+ for(let k=1;k<=3;k++){const dd=addD(t0,-k);S.days[dd]=S.days[dd]||{};A.quickAdd('Apple',dd,'21:00');}
+ ok(A.lateDays()>=3&&A.catchUp().some(x=>/after the kitchen closes/.test(x.t)),'coach flags 3+ late-eating days');
+ ok(A.quickAdd('Not a food',t0,'10:00')===null,'unknown quick item ignored');
+ A.UI.tab='today';
+ ok(errors.length===0,'no errors v22 '+errors.join('|'));
  ok(errors.length===0,'no errors v19 '+errors.join('|'));
  ok(errors.length===0,'no errors end '+errors.join('|'));
 })().catch(e=>{console.log('FAIL exception',e.stack);process.exitCode=1;}).finally(()=>process.exit(process.exitCode||0));
